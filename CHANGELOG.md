@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Removed the retired abuse.ch SSLBL IP feed from the shipped catalogue.
+  If an upgrade preserves your edited `/etc/nft-blocklist/feeds.d/60-abusech.yaml`,
+  remove the `sslbl-c2` entry from that copy. Feodo Tracker ships disabled and
+  is marked stale.
+
 ## v2.0.0 (2026-07-03)
 
 Complete rewrite. The repo was renamed `iptables-ipset-blacklists` →
