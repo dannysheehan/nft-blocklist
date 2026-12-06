@@ -2,10 +2,21 @@
 
 ## Unreleased
 
+## v2.1.0 (2026-12-07)
+
+- Added the NetAPI honeypot IPv4 feed to the default inbound blocklist.
+  To opt out, set `enabled: false` in `/etc/nft-blocklist/feeds.d/35-netapi.yaml`
+  before the first update after upgrading.
 - Removed the retired abuse.ch SSLBL IP feed from the shipped catalogue.
   If an upgrade preserves your edited `/etc/nft-blocklist/feeds.d/60-abusech.yaml`,
   remove the `sslbl-c2` entry from that copy. Feodo Tracker ships disabled and
   is marked stale.
+- Updated `go4.org/netipx` to improve prefix endpoint calculation in blocklist
+  aggregation and allowlist subtraction.
+- Fixed the libvirt end-to-end test matrix and made package builds clear
+  stale Debian and RPM artifacts before rebuilding.
+- Pinned GitHub Actions by commit SHA and separated package building from
+  release publishing. Renovate tracks dependency updates.
 
 ## v2.0.0 (2026-07-03)
 
