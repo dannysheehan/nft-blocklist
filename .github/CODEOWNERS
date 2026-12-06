@@ -1,0 +1,7 @@
+/.github/CODEOWNERS @dannysheehan
+/.github/workflows/ @dannysheehan
+/.github/SECURITY.md @dannysheehan
+/renovate.json @dannysheehan
+/packaging/ @dannysheehan
+/systemd/ @dannysheehan
+/configs/feeds.d/ @dannysheehan
