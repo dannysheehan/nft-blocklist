@@ -68,7 +68,7 @@ nft-blocklist status
 ```
 
 Distro guides: [Ubuntu/Debian](docs/debian-ubuntu.md) ·
-[RHEL/Rocky/Alma/Fedora](docs/rhel-family.md) · [SLES/openSUSE](docs/suse.md)
+[RHEL/Rocky/Alma/Fedora/Amazon Linux](docs/rhel-family.md) · [SLES/openSUSE](docs/suse.md)
 
 ## Commands
 

@@ -1,6 +1,7 @@
 # Run through make e2e. Only the test payload is uploaded to each guest.
 provider = ENV.fetch("VAGRANT_DEFAULT_PROVIDER", "libvirt")
 boxes = {
+  "ubuntu2204" => "cloud-image/ubuntu-22.04",
   "ubuntu2404" => provider == "virtualbox" ? "bento/ubuntu-24.04" : "cloud-image/ubuntu-24.04",
   "ubuntu2604" => "cloud-image/ubuntu-26.04",
   "debian12"   => provider == "virtualbox" ? "bento/debian-12" : "cloud-image/debian-12",
@@ -8,7 +9,10 @@ boxes = {
   "rocky9"     => provider == "virtualbox" ? "bento/rockylinux-9" : "cloud-image/rocky-9",
   "rocky10"    => "cloud-image/rocky-10",
   "leap156"    => provider == "virtualbox" ? "bento/opensuse-leap-15.6" : "cloud-image/opensuse-leap-15.6",
-  "leap160"    => "cloud-image/opensuse-leap-16.0",
+  "alma8"      => "almalinux/8",
+  "alma9"      => "almalinux/9",
+  "alma10"     => "almalinux/10",
+  "al2023"     => "cloud-image/amazon-linux-2023",
 }
 
 # Use release-specific images and upstream SHA256 sums, never fedora-latest.
@@ -42,6 +46,8 @@ Vagrant.configure("2") do |config|
   boxes.each do |name, box|
     config.vm.define name, autostart: false do |m|
       m.vm.box = box
+      # Later registry entries returned HTTP 400 on download.
+      m.vm.box_version = "12.20260918.0" if name == "al2023"
       if images.key?(name)
         m.vm.box_url, m.vm.box_download_checksum = images.fetch(name)
         m.vm.box_download_checksum_type = "sha256"
@@ -58,6 +64,8 @@ Vagrant.configure("2") do |config|
       m.vm.provider "libvirt" do |lv|
         lv.memory = 1536
         lv.cpus = 1
+        # The Amazon box metadata reports 10 GiB for a 25 GiB disk.
+        lv.machine_virtual_size = 25 if name == "al2023"
         if name == "debian14" && ENV["FORKY_SEED"]
           lv.storage :file, device: :cdrom, path: ENV.fetch("FORKY_SEED")
         end

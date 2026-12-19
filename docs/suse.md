@@ -1,8 +1,8 @@
 # SLES / openSUSE
 
-The VM matrix covers openSUSE Leap 15.6, 16.0 and 16.1. On Leap 16,
-boot cleanup can flush the entire nftables ruleset. The restore unit
-runs after that cleanup and before network setup.
+The VM matrix covers openSUSE Leap 16.1 and retains 15.6 for regression tests.
+On Leap 16.1, boot cleanup can flush the entire nftables ruleset. The
+restore unit runs after that cleanup and before network setup.
 
 ## Install
 

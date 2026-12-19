@@ -1,6 +1,6 @@
 # Ubuntu / Debian
 
-The VM matrix covers Ubuntu 24.04 and 26.04, Debian 12 and 13, and a
+The VM matrix covers Ubuntu 22.04, 24.04 and 26.04, Debian 12 and 13, and a
 Debian 14 (Forky) testing preview.
 
 ## Install

@@ -9,9 +9,11 @@ set -eu
 . /etc/os-release
 echo "Testing $PRETTY_NAME"
 case "$1:$ID:${VERSION_ID:-}:${VERSION_CODENAME:-}" in
-  ubuntu2404:ubuntu:24.04:*|ubuntu2604:ubuntu:26.04:*|debian12:debian:12:*|debian13:debian:13:*|debian14:debian:*:forky) ;;
+  ubuntu2204:ubuntu:22.04:*|ubuntu2404:ubuntu:24.04:*|ubuntu2604:ubuntu:26.04:*) ;;
+  debian12:debian:12:*|debian13:debian:13:*|debian14:debian:*:forky) ;;
   rocky9:rocky:9.*:*|rocky10:rocky:10.*:*|fedora44:fedora:44:*|fedora45:fedora:45:*) ;;
-  leap156:opensuse-leap:15.6:*|leap160:opensuse-leap:16.0:*|leap161:opensuse-leap:16.1:*) ;;
+  alma8:almalinux:8.*:*|alma9:almalinux:9.*:*|alma10:almalinux:10.*:*|al2023:amzn:2023:*) ;;
+  leap156:opensuse-leap:15.6:*|leap161:opensuse-leap:16.1:*) ;;
   *) echo "Unexpected OS for $1" >&2; exit 1 ;;
 esac
 
@@ -32,7 +34,7 @@ elif command -v dnf > /dev/null 2>&1; then
 elif command -v zypper > /dev/null 2>&1; then
   pkg=$(pick_newest /repo/dist/nft-blocklist-*.rpm)
   if ! command -v nft >/dev/null; then
-    # Minimal Leap 16.0 lacks repositories. Use the official OSS repository
+    # Minimal Leap guests may lack repositories. Use the official OSS repo
     # for dependencies and keep signature verification on for distro RPMs.
     if [ "$VERSION_ID" = 15.6 ]; then
       base=https://downloadcontent.opensuse.org

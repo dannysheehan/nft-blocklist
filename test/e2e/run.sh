@@ -3,6 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 REPO=$(cd ../.. && pwd)
+list_only=false
+if [[ ${1:-} == --list ]]; then
+  list_only=true
+  shift
+fi
 TARGET=${1:-all}
 if [[ -z ${VAGRANT_DEFAULT_PROVIDER:-} ]]; then
   if [[ $(uname -s) == Linux ]] && ! command -v VBoxManage >/dev/null; then
@@ -11,18 +16,38 @@ if [[ -z ${VAGRANT_DEFAULT_PROVIDER:-} ]]; then
     export VAGRANT_DEFAULT_PROVIDER=virtualbox
   fi
 fi
-BOXES=(ubuntu2404 ubuntu2604 debian12 debian13 rocky9 rocky10 leap156 leap160 fedora44 fedora45)
+# These are selectable suites. Scheduling is left to the caller.
+weekly=(ubuntu2404 debian13 rocky9 fedora45)
+release=(ubuntu2204 ubuntu2404 ubuntu2604 debian12 debian13 rocky9 rocky10
+         alma8 alma9 alma10 al2023 fedora44 fedora45)
+monthly=(leap156)
 case "$VAGRANT_DEFAULT_PROVIDER" in
-  libvirt) BOXES+=(leap161 debian14) ;;
+  libvirt)
+    weekly+=(leap161)
+    release+=(leap161)
+    monthly+=(debian14)
+    ;;
   virtualbox) ;;
   *) echo "Use libvirt or virtualbox" >&2; exit 1 ;;
 esac
-if [[ $TARGET != all ]]; then
-  if [[ " ${BOXES[*]} " != *" $TARGET "* ]]; then
-    echo "Choose one of: ${BOXES[*]}" >&2
-    exit 1
-  fi
-  BOXES=("$TARGET")
+all=("${release[@]}" "${monthly[@]}")
+case "$TARGET" in
+  all) BOXES=("${all[@]}") ;;
+  weekly) BOXES=("${weekly[@]}") ;;
+  release) BOXES=("${release[@]}") ;;
+  monthly) BOXES=("${monthly[@]}") ;;
+  *)
+    if [[ ! $TARGET =~ ^[a-z0-9]+$ || " ${all[*]} " != *" $TARGET "* ]]; then
+      echo "Choose all, weekly, release, monthly or one of: ${all[*]}" >&2
+      exit 1
+    fi
+    BOXES=("$TARGET")
+    ;;
+esac
+
+if "$list_only"; then
+  printf '%s\n' "${BOXES[@]}"
+  exit 0
 fi
 
 # Send only the packages, fixtures and test scripts. Minimal cloud guests
