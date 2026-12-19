@@ -6,7 +6,7 @@ platform: linux
 version: ${NFPM_VERSION}
 section: net
 priority: optional
-maintainer: Danny Sheehan <coder@dannysheehan.com>
+maintainer: Danny Sheehan <danny@ftmon.org>
 description: |
   Atomic nftables IP blocklist manager.
   Fetches curated threat-intelligence feeds, validates and merges them, and
