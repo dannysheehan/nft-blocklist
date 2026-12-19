@@ -6,7 +6,7 @@ platform: linux
 version: ${NFPM_VERSION}
 section: net
 priority: optional
-maintainer: Danny Sheehan <coder@dannysheehan.com>
+maintainer: Danny Sheehan <danny@ftmon.org>
 description: |
   Atomic nftables IP blocklist manager.
   Fetches curated threat-intelligence feeds, validates and merges them, and
@@ -20,6 +20,13 @@ depends:
   - nftables
 
 contents:
+  - src: LICENSE
+    dst: /usr/share/doc/nft-blocklist/copyright
+    packager: deb
+  - src: LICENSE
+    dst: /usr/share/licenses/nft-blocklist/LICENSE
+    packager: rpm
+
   - src: bin/nft-blocklist
     dst: /usr/sbin/nft-blocklist
     file_info:
