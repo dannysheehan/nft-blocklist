@@ -10,8 +10,7 @@ script lives frozen in `legacy/` and does not accept changes.
 - `nft` (nftables) for integration tests
 - `golangci-lint` for linting, `nfpm` for packaging, Vagrant + libvirt (or
   VirtualBox) for the e2e matrix. On Linux with KVM, set
-  `VAGRANT_DEFAULT_PROVIDER=libvirt`; the matrix uses `cloud-image/*` boxes
-  for libvirt and `bento/*` for VirtualBox.
+  `VAGRANT_DEFAULT_PROVIDER=libvirt`.
 
 ## Commands
 
@@ -23,7 +22,46 @@ script lives frozen in `legacy/` and does not accept changes.
 | `make golden`      | regenerate nftgen golden files after changes              |
 | `make lint`        | go vet + golangci-lint                                    |
 | `make integration` | real-kernel tests in network namespaces (sudo)            |
-| `make e2e BOX=…`   | Vagrant matrix: ubuntu2404 debian12 rocky9 leap156 fedora |
+| `make e2e BOX=…`   | Vagrant guests listed under VM tests below |
+
+## VM tests
+
+Run `test/e2e/run.sh --list release` to list release targets without starting VMs.
+Use `make e2e BOX=debian13` for one disposable guest or `make e2e` for
+all targets on the selected provider. Set `KEEP=1` to inspect a guest
+afterwards. Run `make e2e-destroy` with the same provider to remove it.
+
+| Distribution | Release targets |
+| --- | --- |
+| Ubuntu LTS | `ubuntu2204`, `ubuntu2404`, `ubuntu2604` |
+| Debian | `debian12`, `debian13` |
+| Rocky Linux | `rocky9`, `rocky10` |
+| AlmaLinux | `alma8`, `alma9`, `alma10` |
+| Amazon Linux 2023 | `al2023` (local VM, no AWS account needed) |
+| openSUSE Leap | `leap161` |
+| Fedora | `fedora44`, `fedora45` |
+
+Use `make e2e BOX=release` for the table above. The smaller
+`make e2e BOX=weekly` suite covers Ubuntu 24.04, Debian 13, Rocky 9,
+Fedora 45 and Leap 16.1. Use `make e2e BOX=monthly` for the Leap 15.6
+legacy nftables regression test (`leap156`) and the Debian 14 testing
+preview (`debian14`). These commands do not schedule runs. The default
+`make e2e` includes both the release and compatibility suites.
+
+The full matrix uses x86-64 Linux, KVM and Vagrant with the libvirt plugin.
+Use `VAGRANT_DEFAULT_PROVIDER=libvirt` if VirtualBox is also installed.
+VirtualBox omits the libvirt-only `leap161` and `debian14` images.
+
+Forky is a preview. Its first run downloads Debian's daily generic image,
+checks SHA512 and caches a local Vagrant box. This needs curl, sha512sum,
+qemu-img, Python 3, ssh-keygen and genisoimage. To refresh the image after
+destroying the VM, run `vagrant box remove nft-blocklist/debian-14-preview`.
+The private SSH key stays under the ignored `test/e2e/.vagrant/` directory.
+
+Each guest checks its OS version, installs a local package, applies fixture
+feeds repeatedly and checks live sets after each update. The guest reboots
+with the feed server offline to check restoration and timer scheduling.
+The suite uses network access for images and distro dependencies only.
 
 ## Code standards
 

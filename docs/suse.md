@@ -1,8 +1,8 @@
 # SLES / openSUSE
 
-Tested on openSUSE Leap 15.6 (e2e matrix box `leap156`), which tracks
-SLES 15. SLES 15+ ships firewalld (nftables backend) by default and
-deprecates SuSEfirewall2/iptables.
+The VM matrix covers openSUSE Leap 16.1 and retains 15.6 for regression tests.
+On Leap 16.1, boot cleanup can flush the entire nftables ruleset. The
+restore unit runs after that cleanup and before network setup.
 
 ## Install
 

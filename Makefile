@@ -44,7 +44,7 @@ integration: build
 	$(GO) build -o bin/feedserver ./test/e2e/feedserver
 	test/integration/run.sh
 
-# Full VM matrix. BOX=ubuntu2404|debian12|rocky9|leap156|fedora|all
+# VM targets and provider requirements are listed in CONTRIBUTING.md.
 e2e: build package
 	test/e2e/run.sh $(BOX)
 

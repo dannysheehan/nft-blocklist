@@ -1,6 +1,7 @@
-# RHEL / Rocky / AlmaLinux / Fedora
+# RHEL / Rocky / AlmaLinux / Fedora / Amazon Linux 2023
 
-Tested on Rocky 9 and Fedora (e2e matrix boxes `rocky9`, `fedora`).
+The VM matrix covers Rocky Linux 9 and 10, AlmaLinux 8, 9 and 10,
+Amazon Linux 2023, and Fedora 44 and 45.
 RHEL 9+ deprecates ipset/iptables — this tool is the supported-stack
 replacement for the v1 script on these systems.
 

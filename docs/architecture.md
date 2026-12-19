@@ -59,8 +59,8 @@ flowchart LR
         dynamic4["set dynamic4/dynamic6\nflags timeout"]
         chain["chain input\nhook input, priority -150"]
     end
-    updater[nft-blocklist update] -->|flush + repopulate\natomically| allow4
-    updater -->|flush + repopulate\natomically| static4
+    updater[nft-blocklist update] -->|replace + populate\natomically| allow4
+    updater -->|replace + populate\natomically| static4
     updater -.->|declares, never\nflushes or writes| dynamic4
     f2b[fail2ban action] -->|add element with timeout\nper ban| dynamic4
     chain -->|1: saddr @allow accept| allow4
@@ -73,12 +73,19 @@ Why three set pairs:
 - **allow** — the allowlist wins over everything, evaluated first. It is
   subtracted from the static sets at build time *and* enforced as an accept
   rule, so even a hand-added element can't block an allowlisted IP.
-- **static** — feed-derived entries. Flushed and repopulated inside the same
+- **static** — feed-derived entries. Recreated and populated inside the same
   transaction on every update, so there is no unprotected window.
 - **dynamic** — owned by reactive tools (fail2ban). Feed updates declare it
   (so rules can reference it on first boot) but never flush it or write
   elements: a feed refresh must never un-ban an active attacker or clobber
   fail2ban's state. Verified by `TestDynamicSetsNeverFlushed`.
+
+After flushing the managed chain to release references, the transaction
+recreates the static and allowlist sets before adding rules and elements.
+On nftables 0.9.8, flushing and refilling an existing interval set can
+silently lose unchanged entries. Each set is declared before deletion so
+the same transaction also works on a fresh host. Dynamic sets retain their
+identity and existing timeouts.
 
 Priority -150 runs before firewalld (default 0 for filter input) and UFW
 chains, without editing tables those tools own — Red Hat explicitly warns

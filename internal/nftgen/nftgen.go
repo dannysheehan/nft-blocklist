@@ -53,20 +53,24 @@ func Render(in Input) string {
 	// Declarations are idempotent (`add` succeeds when the object already
 	// exists), so first runs and update runs share one code path.
 	fmt.Fprintf(&b, "add table inet %s\n", t)
-	fmt.Fprintf(&b, "add set inet %s %s { type ipv4_addr; flags interval; auto-merge; }\n", t, SetAllow4)
-	fmt.Fprintf(&b, "add set inet %s %s { type ipv6_addr; flags interval; auto-merge; }\n", t, SetAllow6)
-	fmt.Fprintf(&b, "add set inet %s %s { type ipv4_addr; flags interval; auto-merge; }\n", t, SetStatic4)
-	fmt.Fprintf(&b, "add set inet %s %s { type ipv6_addr; flags interval; auto-merge; }\n", t, SetStatic6)
 	fmt.Fprintf(&b, "add set inet %s %s { type ipv4_addr; flags timeout; }\n", t, SetDynamic4)
 	fmt.Fprintf(&b, "add set inet %s %s { type ipv6_addr; flags timeout; }\n", t, SetDynamic6)
 	fmt.Fprintf(&b, "add chain inet %s %s { type filter hook input priority %d ; policy accept ; }\n",
 		t, chain, in.Cfg.NFT.Priority)
 	b.WriteString("\n")
 
-	// Flush our managed state. The dynamic sets are deliberately absent.
+	// Release rule references before replacing our interval sets. nft 0.9.8
+	// can silently lose unchanged entries on flush + add. The first add makes
+	// deletion safe on an empty table. All commands commit in one transaction.
 	fmt.Fprintf(&b, "flush chain inet %s %s\n", t, chain)
-	for _, s := range []string{SetAllow4, SetAllow6, SetStatic4, SetStatic6} {
-		fmt.Fprintf(&b, "flush set inet %s %s\n", t, s)
+	for _, set := range []struct{ name, addrType string }{
+		{SetAllow4, "ipv4_addr"}, {SetAllow6, "ipv6_addr"},
+		{SetStatic4, "ipv4_addr"}, {SetStatic6, "ipv6_addr"},
+	} {
+		decl := fmt.Sprintf("add set inet %s %s { type %s; flags interval; auto-merge; }\n", t, set.name, set.addrType)
+		b.WriteString(decl)
+		fmt.Fprintf(&b, "delete set inet %s %s\n", t, set.name)
+		b.WriteString(decl)
 	}
 	b.WriteString("\n")
 

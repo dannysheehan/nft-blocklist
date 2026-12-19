@@ -112,8 +112,8 @@ func TestElementChunking(t *testing.T) {
 func TestDynamicSetsNeverFlushed(t *testing.T) {
 	out := Render(baseInput())
 	for _, s := range []string{SetDynamic4, SetDynamic6} {
-		if strings.Contains(out, "flush set inet blocklist "+s) {
-			t.Errorf("dynamic set %s must never be flushed", s)
+		if strings.Contains(out, "flush set inet blocklist "+s) || strings.Contains(out, "delete set inet blocklist "+s) {
+			t.Errorf("dynamic set %s must never be flushed or deleted", s)
 		}
 		if strings.Contains(out, "add element inet blocklist "+s) {
 			t.Errorf("dynamic set %s must never receive elements from feed updates", s)
