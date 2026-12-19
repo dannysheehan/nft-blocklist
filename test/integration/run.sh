@@ -39,10 +39,18 @@ ip link set lo up
 WORK="$(mktemp -d)"
 FIXDIR="$WORK/feeds"
 cp -r "$REPO/test/fixtures/feeds" "$FIXDIR"
-trap 'rm -rf "$WORK"' EXIT
+cleanup() {
+  if [[ -n ${server_pid:-} ]]; then
+    kill "$server_pid" 2>/dev/null || true
+    wait "$server_pid" 2>/dev/null || true
+  fi
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
 
 # --- start the hermetic feed server ------------------------------------------
 "$FEEDSRV" -addr 127.0.0.1:18080 -dir "$FIXDIR" > "$WORK/feedsrv.log" &
+server_pid=$!
 for _ in $(seq 1 50); do
   grep -q READY "$WORK/feedsrv.log" 2>/dev/null && break
   sleep 0.1
@@ -67,6 +75,7 @@ set_count() { # set_count <set>
 cat > "$WORK/allowlist.txt" <<EOF
 # 9.10.11.12 appears in plain-ipv4.txt; it must never be blocked
 9.10.11.12
+2600:abcd::1
 EOF
 
 cat > "$WORK/config.yaml" <<EOF
@@ -105,7 +114,13 @@ check "allowlisted ip NOT in static4"    sh -c "! nft list set inet blocklist st
 check "audit log rule present"           sh -c "nft list chain inet blocklist input | grep -q 'limit rate 5/minute'"
 
 # --- 2. idempotent re-apply (no duplicate rules) -------------------------------
-"$BIN" "${CFG[@]}" update > /dev/null 2>&1
+# Older nft can acknowledge a refresh yet leave interval sets empty.
+for round in 2 3 4 5; do
+  "$BIN" "${CFG[@]}" update > /dev/null
+  for pair in static4:23.94.24.0/24 static6:2600:1234::/32 allow4:9.10.11.12 allow6:2600:abcd::1; do
+    check "update $round retains $pair" grep -Fq "${pair#*:}" < <(nft list set inet blocklist "${pair%%:*}")
+  done
+done
 RULES=$(nft list chain inet blocklist input | grep -c 'saddr' || true)
 check "re-apply keeps rule count stable ($RULES)" test "$RULES" -le 10
 

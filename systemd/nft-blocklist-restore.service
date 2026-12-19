@@ -9,9 +9,9 @@ DefaultDependencies=no
 Wants=network-pre.target
 Before=network-pre.target shutdown.target
 Conflicts=shutdown.target
-# Ordering after nftables/firewalld base load is unnecessary (we own our
-# table), but after local-fs so /var/lib is mounted.
-After=local-fs.target
+# Leap's soft-reboot cleanup and some distro nftables units flush the
+# entire ruleset. Order after them when present, still before networking.
+After=local-fs.target soft-reboot-cleanup.service nftables.service
 
 [Service]
 Type=oneshot

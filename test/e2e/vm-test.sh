@@ -55,7 +55,12 @@ EOF
 
   # fail2ban-style dynamic entry must survive a second update.
   nft add element inet blocklist dynamic4 '{ 203.0.114.99 timeout 1h }'
-  check "second update"                nft-blocklist update
+  for round in 2 3 4 5; do
+    check "update $round" nft-blocklist update
+    check "static4 retained after update $round" grep -Fq '23.94.24.0/24' < <(nft list set inet blocklist static4)
+    check "static6 retained after update $round" grep -Fq '2600:1234::/32' < <(nft list set inet blocklist static6)
+    check "allow4 retained after update $round" grep -Fq '9.10.11.12' < <(nft list set inet blocklist allow4)
+  done
   check "dynamic entry survived"       sh -c "nft list set inet blocklist dynamic4 | grep -q '203.0.114.99'"
 
   check "enable timer"                 systemctl enable --now nft-blocklist.timer
@@ -72,9 +77,10 @@ fi
 if [ "$PHASE" = phase2 ]; then
   # After reboot: the restore service must have re-applied the ruleset
   # BEFORE feeds could possibly re-download (feedserver is not running).
-  check "restore service ran"          sh -c "systemctl is-active nft-blocklist-restore.service | grep -qE 'active|exited'"
+  check "restore service ran"          systemctl is-active --quiet nft-blocklist-restore.service
   check "table restored at boot"       nft list table inet blocklist
   check "static entries restored"      sh -c "nft list set inet blocklist static4 | grep -q '23.94.24.0/24'"
+  check "allowlist restored"            grep -Fq '9.10.11.12' < <(nft list set inet blocklist allow4)
   check "timer still scheduled"        sh -c "systemctl list-timers | grep -q nft-blocklist"
   check "journal has run logs"         sh -c "journalctl -u nft-blocklist-restore.service --no-pager | grep -qi 'ruleset'"
   finish

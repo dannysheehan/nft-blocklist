@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed repeated refreshes on nftables 0.9.8 that could leave the static
+  blocklist and allowlist empty despite a successful update. Run
+  `nft-blocklist update` after upgrading to refresh the live and saved rules.
+- Restore saved rules after openSUSE boot cleanup and the base nftables
+  service so their ruleset resets cannot erase the restored table.
 - Fixed Debian and RPM removal scripts so future upgrades preserve scheduled
   updates and boot restoration. **Before upgrading from v2.0.0 or v2.1.0**,
   [record your systemd settings](https://github.com/dannysheehan/nft-blocklist/blob/master/docs/upgrading.md).
