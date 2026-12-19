@@ -86,7 +86,7 @@ nodes ship disabled. Aggressive feeds require an explicit
 
 ## Development
 
-Go 1.26+, table-driven unit tests, golden-file ruleset tests, real-kernel
+Go 1.26.12+, table-driven unit tests, golden-file ruleset tests, real-kernel
 integration tests in unprivileged network namespaces (`make integration` —
 no sudo needed), and a five-distro Vagrant e2e matrix (`make e2e`).
 Architecture and design rationale: [docs/architecture.md](docs/architecture.md).

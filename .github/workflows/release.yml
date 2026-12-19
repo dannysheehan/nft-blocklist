@@ -25,7 +25,7 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.47.0
-      - run: make package
+      - run: make package vulncheck
       - name: Verify package metadata and licence
         run: |
           sudo apt-get update -q && sudo apt-get install -y rpm libarchive-tools

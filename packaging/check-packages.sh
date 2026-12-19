@@ -35,7 +35,12 @@ check 'RPM Architecture' x86_64 "$(rpm_field ARCH)"
 version=$(deb_field Version)
 check 'RPM Version' "$version" "$(rpm_field VERSION)"
 
-# Stream only the licence to stdout. Never install or execute the packages.
+# Both packages must ship the exact executable scanned by govulncheck.
+dpkg-deb --fsys-tarfile "${debs[0]}" |
+    tar -xO ./usr/sbin/nft-blocklist | cmp bin/nft-blocklist -
+bsdtar -xOf "${rpms[0]}" /usr/sbin/nft-blocklist | cmp bin/nft-blocklist -
+
+# Compare the licence without installing or executing the packages.
 dpkg-deb --fsys-tarfile "${debs[0]}" |
     tar -xO ./usr/share/doc/nft-blocklist/copyright | cmp LICENSE -
 bsdtar -xOf "${rpms[0]}" /usr/share/licenses/nft-blocklist/LICENSE | cmp LICENSE -

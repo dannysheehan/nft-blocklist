@@ -6,7 +6,7 @@ script lives frozen in `legacy/` and does not accept changes.
 
 ## Toolchain
 
-- Go 1.26+ (`go.mod` is authoritative)
+- Go 1.26.12+ (`go.mod` is authoritative)
 - `nft` (nftables) for integration tests
 - `golangci-lint` for linting, `nfpm` for packaging, Vagrant + libvirt (or
   VirtualBox) for the e2e matrix. On Linux with KVM, set
@@ -19,6 +19,7 @@ script lives frozen in `legacy/` and does not accept changes.
 |--------------------|-----------------------------------------------------------|
 | `make build`       | static binary at `bin/nft-blocklist`                      |
 | `make test`        | unit tests (no root, no network)                          |
+| `make vulncheck`   | scan source and built CLI against the Go vulnerability database (requires network) |
 | `make golden`      | regenerate nftgen golden files after changes              |
 | `make lint`        | go vet + golangci-lint                                    |
 | `make integration` | real-kernel tests in network namespaces (sudo)            |
