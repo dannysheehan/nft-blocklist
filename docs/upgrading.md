@@ -42,3 +42,25 @@ for the next boot does not require running it now.
 
 Repeat the checks to confirm your settings. Upgrades between packages
 containing the corrected removal script preserve them automatically.
+
+## Refresh and verify the rules before rebooting
+
+On nftables 0.9.8, an earlier update could report success while leaving
+the static blocklist and allowlist empty. Installing the package alone
+does not refresh those sets. Check that your management addresses are
+allowlisted, then review the proposed rules before applying them.
+
+```sh
+sudo nft-blocklist update --dry-run | less
+sudo nft-blocklist update
+sudo nft-blocklist status
+```
+
+Check the live `static4` and `static6` counts for the address families
+your feeds cover. If you use an allowlist, verify its entries directly.
+Replace `blocklist` with your configured table name if you changed it.
+
+```sh
+sudo nft list set inet blocklist allow4
+sudo nft list set inet blocklist allow6
+```

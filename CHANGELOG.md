@@ -1,16 +1,18 @@
 # Changelog
 
-## Unreleased
+## v2.1.1 (unreleased)
+
+**Before upgrading from v2.0.0 or v2.1.0**, [record your systemd settings](https://github.com/dannysheehan/nft-blocklist/blob/master/docs/upgrading.md).
+The outgoing package disables the timer and boot restoration. After the
+upgrade, restore your previous settings and run `sudo nft-blocklist update`
+before rebooting to refresh both live and saved rules.
 
 - Fixed repeated refreshes on nftables 0.9.8 that could leave the static
-  blocklist and allowlist empty despite a successful update. Run
-  `nft-blocklist update` after upgrading to refresh the live and saved rules.
-- Restore saved rules after openSUSE boot cleanup and the base nftables
+  blocklist and allowlist empty despite a successful update.
+- Restored saved rules after openSUSE boot cleanup and the base nftables
   service so their ruleset resets cannot erase the restored table.
 - Fixed Debian and RPM removal scripts so future upgrades preserve scheduled
-  updates and boot restoration. **Before upgrading from v2.0.0 or v2.1.0**,
-  [record your systemd settings](https://github.com/dannysheehan/nft-blocklist/blob/master/docs/upgrading.md).
-  The old package still disables both units during this upgrade.
+  updates and boot restoration.
 - Updated Go to 1.26.12 for standard library security fixes. CI and release
   builds now scan the source and executable with `govulncheck` and verify
   that both packages contain the scanned executable.
