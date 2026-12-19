@@ -4,12 +4,19 @@ VERSION   ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo de
 LDFLAGS   := -s -w -X main.version=$(VERSION)
 BOX       ?= all
 
-.PHONY: all build test lint fmt vet integration e2e e2e-destroy package clean
+.PHONY: all build vulncheck test lint fmt vet integration e2e e2e-destroy package clean
 
 all: lint test build
 
 build:
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o bin/$(BINARY) ./cmd/$(BINARY)
+
+GOVULNCHECK := $(GO) run golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
+# Keep the default text output so findings return a failing exit status.
+vulncheck: build
+	CGO_ENABLED=0 $(GOVULNCHECK) ./...
+	$(GOVULNCHECK) -mode binary bin/$(BINARY)
 
 test:
 	$(GO) test ./...

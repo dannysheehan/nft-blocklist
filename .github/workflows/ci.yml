@@ -73,7 +73,7 @@ jobs:
           go-version-file: go.mod
       - run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.47.0
       # A shallow checkout can yield a Git hash starting with a letter, invalid for Debian.
-      - run: make package VERSION="0.0.0.ci.${GITHUB_RUN_ID}"
+      - run: make package vulncheck VERSION="0.0.0.ci.${GITHUB_RUN_ID}"
       - name: Verify package metadata and licence
         run: |
           sudo apt-get update -q && sudo apt-get install -y rpm libarchive-tools
