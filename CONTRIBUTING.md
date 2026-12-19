@@ -24,6 +24,19 @@ script lives frozen in `legacy/` and does not accept changes.
 | `make integration` | real-kernel tests in network namespaces (sudo)            |
 | `make e2e BOX=…`   | Vagrant guests listed under VM tests below |
 
+## Release dry run
+
+From **Actions → Release → Run workflow**, select `master`. Alternatively,
+run `gh workflow run release.yml --ref master` and open the resulting
+**Release dry run** in Actions.
+
+The build scans the source and executable, checks the Debian and RPM
+packages and their upgrade hooks, then uploads the packages, changelog
+and checksums as `release-files`. A fresh runner downloads the artifact
+and verifies all three files. Expect **build** and **dry-run** to pass
+and **publish** to be skipped. Manual builds use `0.0.0.dryrun.<run ID>`
+and create no tag or GitHub release. Only a `v*` tag push can publish.
+
 ## VM tests
 
 Run `test/e2e/run.sh --list release` to list release targets without starting VMs.

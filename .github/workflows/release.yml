@@ -1,6 +1,8 @@
 name: Release
+run-name: ${{ github.event_name == 'workflow_dispatch' && 'Release dry run' || 'Release' }} • ${{ github.ref_name }}
 
 on:
+  workflow_dispatch:
   push:
     tags:
       - "v*"
@@ -25,28 +27,49 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.47.0
+      - name: Give manual builds a distinct test version
+        if: github.event_name == 'workflow_dispatch'
+        run: echo "VERSION=0.0.0.dryrun.${GITHUB_RUN_ID}" >> "$GITHUB_ENV"
       - run: make package vulncheck
-      - name: Verify package metadata and licence
+      - name: Verify packages and record release file checksums
         run: |
           sudo apt-get update -q && sudo apt-get install -y rpm libarchive-tools
           bash packaging/check-packages.sh
+          bash test/package-hooks.sh
+          test -s CHANGELOG.md
+          sha256sum dist/*.deb dist/*.rpm CHANGELOG.md > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-files
           path: |
             dist/
             CHANGELOG.md
+            SHA256SUMS
           if-no-files-found: error
 
+  dry-run:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - &download
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+      - &verify
+        name: Verify downloaded packages and changelog
+        run: sha256sum --check --strict SHA256SUMS
+
   publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-files
+      - *download
+      - *verify
       - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           files: dist/*
