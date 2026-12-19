@@ -73,10 +73,10 @@ jobs:
           go-version-file: go.mod
       - run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.47.0
       - run: make package
-      - name: Verify package contact
+      - name: Verify package metadata and licence
         run: |
-          sudo apt-get update -q && sudo apt-get install -y rpm
-          sh packaging/check-contact.sh
+          sudo apt-get update -q && sudo apt-get install -y rpm libarchive-tools
+          bash packaging/check-packages.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: packages

@@ -6,6 +6,7 @@
   The address in v2.0.0 and v2.1.0 was incorrect. Please use
   [private vulnerability reporting](https://github.com/dannysheehan/nft-blocklist/security/advisories/new)
   for security reports.
+- Included the full MIT licence and copyright notice in both packages.
 
 ## v2.1.0 (2026-12-07)
 

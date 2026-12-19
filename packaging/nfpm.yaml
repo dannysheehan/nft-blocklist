@@ -20,6 +20,13 @@ depends:
   - nftables
 
 contents:
+  - src: LICENSE
+    dst: /usr/share/doc/nft-blocklist/copyright
+    packager: deb
+  - src: LICENSE
+    dst: /usr/share/licenses/nft-blocklist/LICENSE
+    packager: rpm
+
   - src: bin/nft-blocklist
     dst: /usr/sbin/nft-blocklist
     file_info:
