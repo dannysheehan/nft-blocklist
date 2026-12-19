@@ -53,6 +53,10 @@ Key properties, each enforced by tests:
 
 ## Quick start
 
+**Upgrading from v2.0.0 or v2.1.0?** [Record your systemd settings
+before upgrading](docs/upgrading.md). Those packages disable scheduled
+updates and boot restoration during replacement.
+
 ```sh
 # install the package (Releases page), then:
 sudo vi /etc/nft-blocklist/allowlist.txt     # 1. add YOUR management IPs first

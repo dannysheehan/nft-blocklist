@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed Debian and RPM removal scripts so future upgrades preserve scheduled
+  updates and boot restoration. **Before upgrading from v2.0.0 or v2.1.0**,
+  [record your systemd settings](https://github.com/dannysheehan/nft-blocklist/blob/master/docs/upgrading.md).
+  The old package still disables both units during this upgrade.
 - Updated Go to 1.26.12 for standard library security fixes. CI and release
   builds now scan the source and executable with `govulncheck` and verify
   that both packages contain the scanned executable.

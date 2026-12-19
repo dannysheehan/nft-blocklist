@@ -5,9 +5,30 @@
 # operator hasn't configured is how people lock themselves out.
 set -e
 
+# Recovery callbacks must not print installation advice or change units.
+case "${1-}" in
+  configure|[0-9]*) ;;
+  *) exit 0 ;;
+esac
+
 if command -v systemctl > /dev/null 2>&1; then
   systemctl daemon-reload || true
 fi
+
+# dpkg supplies the previous version on configure. RPM supplies an instance
+# count and runs the old package's removal hook after this script.
+case "${1-}:${2-}" in
+  configure:|1:) ;;
+  configure:2.0.0|configure:2.1.0|[0-9]*:*)
+    cat >&2 <<'EOF'
+If upgrading from nft-blocklist 2.0.0 or 2.1.0, the old package disables
+nft-blocklist.timer and nft-blocklist-restore.service during the upgrade.
+After the transaction, check both units and restore your previous settings.
+See /usr/share/doc/nft-blocklist/upgrading.md
+EOF
+    exit 0 ;;
+  *) exit 0 ;;
+esac
 
 cat <<'EOF'
 nft-blocklist installed.
