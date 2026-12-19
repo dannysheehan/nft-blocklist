@@ -74,10 +74,11 @@ jobs:
       - run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.47.0
       # A shallow checkout can yield a Git hash starting with a letter, invalid for Debian.
       - run: make package vulncheck VERSION="0.0.0.ci.${GITHUB_RUN_ID}"
-      - name: Verify package metadata and licence
+      - name: Verify package contents and lifecycle hooks
         run: |
           sudo apt-get update -q && sudo apt-get install -y rpm libarchive-tools
           bash packaging/check-packages.sh
+          bash test/package-hooks.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: packages

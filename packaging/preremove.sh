@@ -5,6 +5,13 @@
 #   nft delete table inet blocklist
 set -e
 
+# dpkg passes an action, RPM the number of instances remaining. The old
+# package runs this hook during upgrades too. Only act on final removal.
+case "${1-}" in
+  remove|0) ;;
+  *) exit 0 ;;
+esac
+
 if command -v systemctl > /dev/null 2>&1; then
   systemctl disable --now nft-blocklist.timer 2> /dev/null || true
   systemctl disable nft-blocklist-restore.service 2> /dev/null || true
