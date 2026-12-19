@@ -1,8 +1,8 @@
 # Changelog
 
-## v2.1.1 (unreleased)
+## v2.1.1 (2026-12-19)
 
-**Before upgrading from v2.0.0 or v2.1.0**, [record your systemd settings](https://github.com/dannysheehan/nft-blocklist/blob/master/docs/upgrading.md).
+**Before upgrading from v2.0.0 or v2.1.0**, [record your systemd settings](https://github.com/dannysheehan/nft-blocklist/blob/v2.1.1/docs/upgrading.md).
 The outgoing package disables the timer and boot restoration. After the
 upgrade, restore your previous settings and run `sudo nft-blocklist update`
 before rebooting to refresh both live and saved rules.
