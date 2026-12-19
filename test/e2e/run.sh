@@ -40,8 +40,11 @@ overall=0
 for box in "${BOXES[@]}"; do
   echo "=== $box ==================================================="
   if [[ $box == debian14 ]]; then
-    FORKY_SEED=$(mktemp --suffix=.iso)
-    export FORKY_SEED
+    # libvirt can take ownership of the CD file. Keep its directory under
+    # our ownership so cleanup works even on a sticky /tmp filesystem.
+    seed_dir=$(mktemp -d)
+    chmod 711 "$seed_dir"
+    export FORKY_SEED="$seed_dir/seed.iso"
     bash prepare-forky.sh
   fi
   if vagrant up "$box" &&
@@ -56,7 +59,10 @@ for box in "${BOXES[@]}"; do
   fi
   if [[ ${KEEP:-0} != 1 ]]; then
     vagrant destroy -f "$box"
-    if [[ $box == debian14 ]]; then rm -f "$FORKY_SEED"; fi
+    if [[ $box == debian14 ]]; then
+      rm -f "$FORKY_SEED"
+      rmdir "$seed_dir"
+    fi
   fi
 done
 exit "$overall"
