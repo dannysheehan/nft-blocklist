@@ -1,7 +1,7 @@
 # Ubuntu / Debian
 
-Tested on Ubuntu 24.04 and Debian 12 (e2e matrix boxes `ubuntu2404`,
-`debian12`).
+The VM matrix covers Ubuntu 24.04 and 26.04, Debian 12 and 13, and a
+Debian 14 (Forky) testing preview.
 
 ## Install
 

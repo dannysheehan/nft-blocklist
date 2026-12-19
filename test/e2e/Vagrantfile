@@ -1,85 +1,67 @@
-# Vagrant e2e matrix for nft-blocklist.
-#
-# Why VMs at all: unit tests prove the logic and the netns integration
-# tests prove real-kernel nftables behavior, but only a full OS proves
-# packaging (.deb/.rpm), systemd unit interaction (timer, boot restore),
-# and coexistence with each distro's default firewall stack (UFW,
-# firewalld). Minimal boxes keep downloads small-ish.
-#
-# Box choice: Chef Bento publishes VirtualBox/VMware images. Libvirt/KVM
-# (vagrant-libvirt) uses cloud-image boxes — official distro cloud images
-# with libvirt/qemu providers. Set VAGRANT_DEFAULT_PROVIDER=libvirt on
-# Linux hosts without VirtualBox.
-#
-# Usage (from repo root):
-#   make e2e                 # all boxes
-#   make e2e BOX=rocky9      # one box
-# or directly: cd test/e2e && vagrant up ubuntu2404 && ./run.sh ubuntu2404
-
-def e2e_provider
-  return ENV["VAGRANT_DEFAULT_PROVIDER"] if ENV["VAGRANT_DEFAULT_PROVIDER"]
-
-  # Match run.sh: libvirt on Linux when VirtualBox is absent.
-  if RUBY_PLATFORM.include?("linux") && system("command -v VBoxManage >/dev/null 2>&1") == false
-    "libvirt"
-  else
-    "virtualbox"
-  end
-end
-
-# logical name => { provider => vagrantcloud box }
-BOXES = {
-  "ubuntu2404" => {
-    "virtualbox" => "bento/ubuntu-24.04",
-    "libvirt"    => "cloud-image/ubuntu-24.04",
-  },
-  "debian12" => {
-    "virtualbox" => "bento/debian-12",
-    "libvirt"    => "cloud-image/debian-12",
-  },
-  "rocky9" => {
-    "virtualbox" => "bento/rockylinux-9",
-    "libvirt"    => "cloud-image/rocky-9",
-  },
-  "leap156" => {
-    "virtualbox" => "bento/opensuse-leap-15.6",
-    "libvirt"    => "cloud-image/opensuse-leap-15.6",
-  },
-  "fedora" => {
-    "virtualbox" => "bento/fedora-latest",
-    "libvirt"    => "cloud-image/fedora-42",
-  },
+# Run through make e2e. Only the test payload is uploaded to each guest.
+provider = ENV.fetch("VAGRANT_DEFAULT_PROVIDER", "libvirt")
+boxes = {
+  "ubuntu2404" => provider == "virtualbox" ? "bento/ubuntu-24.04" : "cloud-image/ubuntu-24.04",
+  "ubuntu2604" => "cloud-image/ubuntu-26.04",
+  "debian12"   => provider == "virtualbox" ? "bento/debian-12" : "cloud-image/debian-12",
+  "debian13"   => "cloud-image/debian-13",
+  "rocky9"     => provider == "virtualbox" ? "bento/rockylinux-9" : "cloud-image/rocky-9",
+  "rocky10"    => "cloud-image/rocky-10",
+  "leap156"    => provider == "virtualbox" ? "bento/opensuse-leap-15.6" : "cloud-image/opensuse-leap-15.6",
+  "leap160"    => "cloud-image/opensuse-leap-16.0",
 }
 
-def box_for(providers)
-  providers.fetch(e2e_provider) { providers["virtualbox"] }
+# Use release-specific images and upstream SHA256 sums, never fedora-latest.
+images = {}
+{
+  "44" => ["1.7", "4695d5ef2bfcc882649b98de0c545d04671d2064f6609e7e68e606718c8333dc",
+           "7fb67d4224541a548f4d9622695b245f007a5bdfe608e291860da0d8597ec4b1"],
+  "45" => ["1.4", "9eb98dd1f3459a76415893a710168ad71eb03cbd08fbc3482f24fefa8f97be31",
+           "19635c83a2b4f78b9cc04ac57aee9677f96ea5cb4f88938b9374b82d92c0bfa8"],
+}.each do |version, (build, libvirt_sha, virtualbox_sha)|
+  kind = provider == "virtualbox" ? "VirtualBox" : "libvirt"
+  file = "Fedora-Cloud-Base-Vagrant-#{kind}-#{version}-#{build}.x86_64.vagrant.#{provider}.box"
+  boxes["fedora#{version}"] = "nft-blocklist/fedora-#{version}-#{build}"
+  images["fedora#{version}"] = [
+    "https://download.fedoraproject.org/pub/fedora/linux/releases/#{version}/Cloud/x86_64/images/#{file}",
+    provider == "virtualbox" ? virtualbox_sha : libvirt_sha,
+  ]
+end
+
+if provider == "libvirt"
+  boxes["leap161"] = "nft-blocklist/leap-16.1-3.49"
+  images["leap161"] = [
+    "https://download.opensuse.org/distribution/leap/16.1/appliances/Leap-16.1-Minimal-VM.x86_64-Vagrant-Build3.49.vagrant.libvirt.box",
+    "a1f7560966462a28557f7cec7677970c30a0c9d04dff520869648d8da9f0be93",
+  ]
+  boxes["debian14"] = "nft-blocklist/debian-14-preview"
 end
 
 Vagrant.configure("2") do |config|
-  config.vm.synced_folder "../..", "/repo",
-    type: "rsync",
-    rsync__exclude: [".git/", ".vagrant/", "RESEARCH/"],
-    # cloud-image/openSUSE has no 'vagrant' group (primary gid is 'users').
-    # Tests run as root; ownership fixup after rsync is unnecessary.
-    rsync__chown: false
-
-  BOXES.each do |name, providers|
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+  boxes.each do |name, box|
     config.vm.define name, autostart: false do |m|
-      m.vm.box = box_for(providers)
-      m.vm.hostname = "nftbl-#{name}"
-
+      m.vm.box = box
+      if images.key?(name)
+        m.vm.box_url, m.vm.box_download_checksum = images.fetch(name)
+        m.vm.box_download_checksum_type = "sha256"
+      end
+      if name == "debian14" && ENV["FORKY_SEED"]
+        m.ssh.username = "debian"
+        m.ssh.private_key_path = File.expand_path(".vagrant/forky/key", __dir__)
+        m.ssh.insert_key = false
+      end
       m.vm.provider "virtualbox" do |vb|
-        vb.memory = 1024
+        vb.memory = 1536
         vb.cpus = 1
       end
       m.vm.provider "libvirt" do |lv|
-        lv.memory = 1024
+        lv.memory = 1536
         lv.cpus = 1
+        if name == "debian14" && ENV["FORKY_SEED"]
+          lv.storage :file, device: :cdrom, path: ENV.fetch("FORKY_SEED")
+        end
       end
-
-      # Provision only prepares the OS; the actual test phases are driven
-      # from run.sh so a reboot can happen between them.
-      m.vm.provision "shell", path: "provision.sh"
     end
   end
 end
