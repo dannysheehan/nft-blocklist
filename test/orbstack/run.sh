@@ -122,11 +122,13 @@ run_guest() (
     fi
   else
     stage=architecture
-    "${guest[@]}" bash -ec 'if command -v dpkg >/dev/null; then
+    "${guest[@]}" bash -es <<'GUEST'
+    if command -v dpkg >/dev/null; then
       test "$(dpkg --print-architecture)" = amd64
     else
       test "$(rpm --eval "%{_arch}")" = x86_64
-    fi'
+    fi
+GUEST
     stage=upload
     orbctl push -m "$machine" "$payload/bin" "$payload/dist" "$payload/test" /repo/
     stage=provision
