@@ -37,7 +37,7 @@ case $action in
         echo "Local integration uses the native Linux host without BOX" >&2; exit 2
       }
       echo "integration: local Linux/$arch, private network namespace"
-      [[ $action == integration-plan ]] && exit 0
+      if [[ $action == integration-plan ]]; then exec test/integration/run.sh --plan; fi
       exec make integration-local
     fi
     [[ $provider == orbstack && $arch == arm64 ]] || {

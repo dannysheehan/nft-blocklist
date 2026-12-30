@@ -32,6 +32,7 @@ image_for() {
   esac
 }
 
+unavailable=0
 case $arch in
   arm64)
     case $selection in
@@ -46,11 +47,17 @@ case $arch in
     targets=()
     for target in $boxes; do
       image=$(image_for "$target")
-      if grep -Eq "^[[:space:]]*${image%:*}:.*[ /,]${image#*:}([ ,]|$)" <<< "$catalog"; then
+      # The catalog covers multiple CPU architectures. OrbStack refuses
+      # x86-64-v3 guest images under Apple Silicon emulation.
+      if [[ $target == rocky10 || $target == alma10 ]]; then
+        echo "UNAVAILABLE: $target ($image requires x86-64-v3 on amd64)" >&2
+      elif grep -Eq "^[[:space:]]*${image%:*}:.*[ /,]${image#*:}([ ,]|$)" <<< "$catalog"; then
         targets+=("$target")
+        continue
       else
         echo "UNAVAILABLE: $target ($image)" >&2
       fi
+      unavailable=$((unavailable + 1))
     done
     (( ${#targets[@]} > 0 )) || exit 1 ;;
   *) echo "Choose arm64 or amd64" >&2; exit 2 ;;
@@ -63,13 +70,34 @@ if [[ $arch == amd64 ]]; then echo 'Build amd64 packages once on Debian 13 (arm6
 echo "Local OrbStack: create isolated guests, run tests, then delete each guest."
 [[ ${3:-} != --plan ]] || exit 0
 
+# Keep a short failure record across guest subshells. A later successful
+# restart must not hide an earlier failure or a failed cleanup.
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+finish_guest() {
+  local result=$1
+  if (( result != 0 )); then
+    echo "FAILED: $target ($stage, exit $result)" | tee -a "$work/failures" >&2
+  fi
+  if [[ $created == yes ]] && ! orbctl delete -f "$machine"; then
+    echo "FAILED: $target (cleanup, machine $machine)" | tee -a "$work/failures" >&2
+    result=1
+  fi
+  if (( result == 0 )); then echo "PASSED: $target"; fi
+  exit "$result"
+}
+
 run_guest() (
   set -euo pipefail
   target=$1
+  created=no
+  stage=create
+  trap 'finish_guest "$?"' EXIT
   machine="nftbl-$target-$(uuidgen | cut -c1-12 | tr '[:upper:]' '[:lower:]')"
   echo "=== $machine ==="
   orbctl create --isolated --isolate-network --arch "$2" "$(image_for "$target")" "$machine"
-  trap 'orbctl delete -f "$machine" || { echo "Cleanup failed: $machine" >&2; exit 1; }' EXIT
+  created=yes
+  stage=setup
   guest=(orbctl run -m "$machine" -u root -w /)
   "${guest[@]}" mkdir /repo
   if [[ $2 == arm64 ]]; then
@@ -81,31 +109,42 @@ run_guest() (
     git ls-files -z "${files[@]}" | COPYFILE_DISABLE=1 tar --no-xattrs -cf - --null -T - |
       "${guest[@]}" tar -xf - -C /repo
     if [[ $target == builder ]]; then
+      stage=build
       "${guest[@]}" bash -s < test/orbstack/build-amd64.sh
+      stage=package-transfer
+      # Extract this allowlisted archive once with native tar. On Ubuntu
+      # 26.04 under Rosetta, guest tar can fail opening files with ENOSYS.
       "${guest[@]}" tar -C /repo -cf - dist bin/feedserver-linux test/fixtures/feeds \
-        test/e2e/provision.sh test/e2e/vm-test.sh > "$payload"
+        test/e2e/provision.sh test/e2e/vm-test.sh | tar -xf - -C "$payload"
     else
+      stage=tests
       "${guest[@]}" bash -s -- "$target" < test/orbstack/arm64.sh
     fi
   else
+    stage=architecture
     "${guest[@]}" bash -ec 'if command -v dpkg >/dev/null; then
       test "$(dpkg --print-architecture)" = amd64
     else
       test "$(rpm --eval "%{_arch}")" = x86_64
     fi'
-    "${guest[@]}" tar -xf - -C /repo < "$payload"
+    stage=upload
+    orbctl push -m "$machine" "$payload/bin" "$payload/dist" "$payload/test" /repo/
+    stage=provision
     "${guest[@]}" bash /repo/test/e2e/provision.sh "$target"
+    stage=phase1
     "${guest[@]}" bash /repo/test/e2e/vm-test.sh phase1
+    stage=restart
     orbctl restart "$machine"
+    stage=boot
     "${guest[@]}" timeout 90 bash -c 'until systemctl is-active --quiet multi-user.target; do sleep 1; done'
+    stage=phase2
     "${guest[@]}" bash /repo/test/e2e/vm-test.sh phase2
   fi
-  echo "PASSED: $target"
 )
 
 if [[ $arch == amd64 ]]; then
-  payload=$(mktemp)
-  trap 'rm -f "$payload"' EXIT
+  payload=$work/payload
+  mkdir "$payload"
   run_guest builder arm64
 fi
 failed=0
@@ -115,6 +154,10 @@ for target in "${targets[@]}"; do
   run_guest "$target" "$arch"
   result=$?
   set -e
-  if (( result != 0 )); then echo "FAILED: $target" >&2; failed=1; fi
+  if (( result != 0 )); then failed=$((failed + 1)); fi
 done
-exit "$failed"
+echo "OrbStack $arch: $((${#targets[@]} - failed)) passed, $failed failed, $unavailable unavailable"
+if (( failed > 0 )); then
+  if [[ -f $work/failures ]]; then cat "$work/failures" >&2; fi
+  exit 1
+fi

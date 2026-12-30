@@ -51,7 +51,7 @@ test test-plan integration integration-plan e2e e2e-plan e2e-destroy:
 # Also used by CI. Only the local Linux backend needs host Go binaries.
 integration-local: build
 	$(GO) build -o bin/feedserver ./test/e2e/feedserver
-	test/integration/run.sh
+	env -u NFTBL_IN_NS test/integration/run.sh
 
 test-runner:
 	bash test/runner-test.sh

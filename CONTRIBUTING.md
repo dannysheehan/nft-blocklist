@@ -58,9 +58,19 @@ guest. This exercises Linux ARM64 code. Use `make test PROVIDER=local` to
 require a local toolchain or `make test PROVIDER=orbstack` to force the guest.
 A failed local test never triggers a second run in a guest.
 
-On Linux, local integration uses `unshare -r -n` by default. If unprivileged
-user namespaces are blocked, `NFTBL_NETNS_MODE=sudo` uses noninteractive sudo
-for `unshare -n`. Local integration always tests the host distro, so omit `BOX`.
+On Linux, omit `BOX` for local integration. `make integration-plan` probes
+namespace creation and reports the selected mode without invoking sudo.
+
+| `NFTBL_NETNS_MODE` | Linux behaviour |
+| --- | --- |
+| `auto` (default) | Probe `unshare -r -n true`. On a permission denial such as a blocked UID mapping, explain the failure and use interactive sudo if a terminal is available. |
+| `user` | Require unprivileged namespaces. Fail on a blocked probe without trying sudo. |
+| `sudo` | Use `sudo -n unshare -n` for CI or a terminal with cached sudo credentials. |
+
+Both paths isolate nftables in a private network namespace. The sudo path
+runs the test script and built binaries as root, so use a trusted checkout.
+The runner never retries a failed test with elevated privileges.
+
 For E2E, Linux selects VirtualBox when `VBoxManage` is available and libvirt
 otherwise. Intel macOS defaults to VirtualBox for E2E.
 
@@ -110,6 +120,15 @@ machine's firewall. The runner always targets its own isolated guests.
 The amd64 targets follow the `all`, `weekly`, `release` and `monthly` suites
 below. Unavailable releases are listed and skipped in suites. An explicit
 unavailable target or an empty selection fails before creating a machine.
+OrbStack lists Rocky Linux 10 and AlmaLinux 10 in its catalog, but their
+amd64 images require x86-64-v3. Run those two on a compatible x86-64 host
+with Vagrant. The Apple Silicon runner reports them as unavailable.
+
+The final OrbStack summary lists failures by target and stage, including
+cleanup failures. A passing last guest does not clear an earlier failure.
+Rerun an individual target with `make e2e BOX=debian13`, substituting
+the failed name. For a cleanup failure, inspect the named machine with
+`orbctl list` before removing anything.
 OrbStack shares a Linux kernel across machines. Use real Pi hardware for Pi
 kernel checks and the full VM matrix for distro kernels and cold boots.
 
