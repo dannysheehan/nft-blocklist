@@ -23,6 +23,7 @@ orbctl status || { echo "Start OrbStack first" >&2; exit 1; }
 
 image_for() {
   case $1 in
+    unit) echo ubuntu:26.04 ;;
     ubuntu*) echo "ubuntu:${1:6:2}.${1:8:2}" ;;
     raspios13|builder) echo debian:13 ;;
     leap*) echo "opensuse:${1:4:2}.${1:6:1}" ;;
@@ -35,7 +36,7 @@ case $arch in
   arm64)
     case $selection in
       all) targets=(ubuntu2604 debian13 raspios13) ;;
-      ubuntu2604|debian13|raspios13) targets=("$selection") ;;
+      unit|ubuntu2604|debian13|raspios13) targets=("$selection") ;;
       *) echo "Choose all, ubuntu2604, debian13 or raspios13" >&2; exit 2 ;;
     esac ;;
   amd64)
@@ -73,7 +74,7 @@ run_guest() (
   "${guest[@]}" mkdir /repo
   if [[ $2 == arm64 ]]; then
     # Include working-tree edits to tracked sources, never the whole checkout.
-    files=(Makefile go.mod go.sum cmd internal test/fixtures/feeds test/e2e/feedserver test/integration/run.sh)
+    files=(Makefile go.mod go.sum cmd internal test/fixtures/feeds test/e2e/feedserver test/integration/run.sh test/run.sh)
     if [[ $target == builder ]]; then
       files+=(LICENSE configs systemd fail2ban docs packaging test/e2e/provision.sh test/e2e/vm-test.sh)
     fi

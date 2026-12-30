@@ -16,6 +16,7 @@ case "${0##*/}:$1" in
   vagrant:plugin) echo "${PLUGIN:-vagrant-orbstack (0.1.0)}" ;;
   vagrant:up|vagrant:upload|vagrant:ssh|vagrant:reload|vagrant:destroy)
     echo "$VAGRANT_DEFAULT_PROVIDER $1" >> "$LOG" ;;
+  go:test) [[ $2 == ./... ]]; exit "${GO_RC:-0}" ;;
   go:build)
     [[ $GOOS == linux && $GOARCH == amd64 ]]
     while [[ $1 != -o ]]; do shift; done
@@ -103,6 +104,18 @@ echo 'AMD64 runner checks passed'
 
 # Exercise the public Make commands with simulated host facts and no VMs.
 rm "$LOG"
+# Hide any Go installation on the CI host when exercising the Mac fallback.
+for tool in bash dirname grep sed; do ln -s "$(command -v "$tool")" "$tmp/$tool"; done
+make_bin=$(command -v make)
+PATH="$tmp" "$make_bin" test-plan GO=go | grep -x 'unit: ubuntu:26.04 (arm64)'
+reject env PATH="$tmp" "$make_bin" test-plan GO=go PROVIDER=local
+reject env PATH="$tmp" SYSTEM=Linux "$make_bin" test-plan GO=go
+reject make test GO="$tmp/missing-go"
+reject make integration BOX=unit
+ln -s mock "$tmp/go"
+make test GO=go | grep -x 'test: local Darwin/arm64'
+reject env GO_RC=1 make test GO=go
+make test-plan PROVIDER=orbstack | grep -x 'unit: ubuntu:26.04 (arm64)'
 make integration-plan | grep -x 'ubuntu2604: ubuntu:26.04 (arm64)'
 make e2e-plan BOX=debian13 | grep -x 'debian13: debian:13 (amd64)'
 make arm64-plan | grep 'raspios13:'
@@ -111,6 +124,7 @@ reject make e2e ARCH=arm64
 reject make e2e-destroy PROVIDER=orbstack
 reject make e2e BOX=unknown
 export SYSTEM=Linux CPU=x86_64
+make test GO=go | grep -x 'test: local Linux/amd64'
 make integration-plan | grep 'local Linux/amd64'
 make e2e-plan PROVIDER=libvirt BOX=weekly > "$tmp/plan"
 grep -qx 'leap161' "$tmp/plan"
@@ -124,7 +138,7 @@ reject make integration BOX=debian13
 [[ ! -e $LOG ]]
 # Run the real Vagrant workflow in a scratch checkout. The package target
 # clears dist, so never point these stand-ins at the developer's artifacts.
-for tool in go nfpm; do ln -s mock "$tmp/$tool"; done
+ln -s mock "$tmp/nfpm"
 mkdir -p "$tmp/project/test/fixtures/feeds" "$tmp/project/test/e2e"
 cp Makefile "$tmp/project/"
 cp test/run.sh "$tmp/project/test/"

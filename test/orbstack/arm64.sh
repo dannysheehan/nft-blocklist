@@ -7,11 +7,15 @@ cd /repo
 echo "$PRETTY_NAME / $(uname -m)"
 [[ $(uname -m) == aarch64 && $(dpkg --print-architecture) == arm64 ]]
 case "$1:$ID:$VERSION_ID" in
-  ubuntu2604:ubuntu:26.04|debian13:debian:13|raspios13:debian:13) ;;
+  unit:ubuntu:26.04|ubuntu2604:ubuntu:26.04|debian13:debian:13|raspios13:debian:13) ;;
   *) echo "Unexpected distro for $1" >&2; exit 1 ;;
 esac
 export DEBIAN_FRONTEND=noninteractive GOTOOLCHAIN=auto CGO_ENABLED=0
 apt-get -qq update
+if [[ $1 == unit ]]; then
+  apt-get install -y --no-install-recommends ca-certificates golang-go >/dev/null
+  exec go test ./...
+fi
 apt-get install -y --no-install-recommends ca-certificates golang-go make nftables iproute2 util-linux >/dev/null
 go version
 make test build

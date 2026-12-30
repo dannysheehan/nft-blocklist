@@ -19,7 +19,8 @@ script lives frozen in `legacy/` and does not accept changes.
 | Command            | What it does                                              |
 |--------------------|-----------------------------------------------------------|
 | `make build`       | static binary at `bin/nft-blocklist`                      |
-| `make test`        | unit tests (no root, no network)                          |
+| `make test-plan`   | show where the Go unit tests will run |
+| `make test`        | run the Go unit tests |
 | `make vulncheck`   | scan source and built CLI against the Go vulnerability database (requires network) |
 | `make golden`      | regenerate nftgen golden files after changes              |
 | `make lint`        | go vet + golangci-lint                                    |
@@ -35,7 +36,8 @@ Choose the test layer first. The same Make targets work on both desktops.
 Run `make help` for a summary. A preview does not build packages or start guests.
 
 ```zsh
-make test                          # local Go unit tests
+make test-plan
+make test
 make integration-plan
 make integration
 make e2e-plan BOX=debian13
@@ -46,9 +48,15 @@ make e2e BOX=weekly
 
 | Test | Linux | Apple Silicon macOS |
 | --- | --- | --- |
-| Unit | Local Go | Local Go |
+| Unit | Local Go | Local Go if installed, otherwise Ubuntu ARM64 on OrbStack |
 | Integration | Local Linux kernel, private network namespace | Ubuntu 26.04 ARM64 on OrbStack, private network namespace |
 | E2E | Vagrant with libvirt or VirtualBox | OrbStack with amd64 emulation |
+
+On Apple Silicon without Go, `make test` creates an isolated Ubuntu 26.04
+guest, downloads Go and dependencies, runs `go test ./...` and deletes the
+guest. This exercises Linux ARM64 code. Use `make test PROVIDER=local` to
+require a local toolchain or `make test PROVIDER=orbstack` to force the guest.
+A failed local test never triggers a second run in a guest.
 
 On Linux, local integration uses `unshare -r -n` by default. If unprivileged
 user namespaces are blocked, `NFTBL_NETNS_MODE=sudo` uses noninteractive sudo

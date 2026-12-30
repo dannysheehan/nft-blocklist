@@ -90,8 +90,9 @@ nodes ship disabled. Aggressive feeds require an explicit
 
 ## Development
 
-Use `make test` for local Go 1.26.12+ unit tests and `make integration` for
-nftables checks. Preview the package and restart tests with
+Use `make test` for Go unit tests and `make integration` for nftables checks.
+On Apple Silicon without Go, `make test` uses a temporary OrbStack guest.
+Run `make test-plan` to preview the selection. Preview package and restart tests with
 `make e2e-plan BOX=weekly`, then run `make e2e BOX=weekly`.
 See [Testing on Ubuntu and macOS](CONTRIBUTING.md#testing-on-ubuntu-and-macos)
 for host prerequisites, provider selection and distro coverage.

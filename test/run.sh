@@ -9,13 +9,29 @@ case $cpu in
   arm64|aarch64) native=arm64 ;;
   *) native=$cpu ;;
 esac
-action=${1:?expected integration or e2e}
+action=${1:?expected test, integration or e2e}
 case $action in
+  test|test-plan)
+    provider=${PROVIDER:-local}
+    if [[ -z ${PROVIDER:-} && $host:$native == Darwin:arm64 && ${GO:-go} == go ]] && ! command -v go >/dev/null; then
+      echo "Go is missing on this Mac. Using an isolated Ubuntu guest for unit tests."
+      provider=orbstack
+    fi
+    if [[ $provider == local ]]; then
+      command -v "${GO:-go}" >/dev/null || { echo "Missing Go toolchain: ${GO:-go}" >&2; exit 1; }
+      echo "test: local $host/$native"
+      [[ $action == test-plan ]] && exit 0
+      exec "${GO:-go}" test ./...
+    fi
+    [[ $provider == orbstack ]] || { echo "Unit tests require local Go or OrbStack" >&2; exit 2; }
+    arch=arm64
+    box=unit ;;
   integration|integration-plan)
     provider=${PROVIDER:-local}
     if [[ $host == Darwin ]]; then provider=${PROVIDER:-orbstack}; fi
     arch=${ARCH:-$native}
     box=${BOX:-ubuntu2604}
+    [[ $box != unit ]] || { echo "Use make test for unit tests" >&2; exit 2; }
     if [[ $provider == local ]]; then
       [[ $host == Linux && $arch == "$native" && -z ${BOX:-} ]] || {
         echo "Local integration uses the native Linux host without BOX" >&2; exit 2

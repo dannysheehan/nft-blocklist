@@ -18,9 +18,6 @@ vulncheck: build
 	CGO_ENABLED=0 $(GOVULNCHECK) ./...
 	$(GOVULNCHECK) -mode binary bin/$(BINARY)
 
-test:
-	$(GO) test ./...
-
 # Refresh golden files after intentional nftgen output changes.
 golden:
 	$(GO) test ./internal/nftgen -update
@@ -39,15 +36,16 @@ lint: vet
 	fi
 
 # Resolve the host before building anything. OrbStack builds inside Linux.
-.PHONY: help integration-plan integration-local e2e-plan test-runner
+.PHONY: help test-plan integration-plan integration-local e2e-plan test-runner
 help:
-	@echo 'make test                 Go unit tests on this host'
+	@echo 'make test[-plan]          Go unit tests (OrbStack fallback on Apple Silicon)'
 	@echo 'make integration[-plan]   Linux network namespace tests'
 	@echo 'make e2e[-plan]           Package, restart and restore tests'
 	@echo 'make test-runner          Offline checks for both host platforms'
 	@echo 'Examples: make e2e-plan BOX=weekly  |  make e2e BOX=debian13 PROVIDER=libvirt'
 
-integration integration-plan e2e e2e-plan e2e-destroy:
+test test-plan: export GO := $(GO)
+test test-plan integration integration-plan e2e e2e-plan e2e-destroy:
 	@bash test/run.sh $@
 
 # Also used by CI. Only the local Linux backend needs host Go binaries.
