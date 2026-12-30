@@ -137,5 +137,7 @@ restore and `rollback`.
 | `fail2ban/`         | action + jail examples targeting the dynamic sets    |
 | `test/fixtures/`    | feed bodies shared by unit + integration + e2e tests |
 | `test/integration/` | real-kernel tests in network namespaces              |
-| `test/e2e/`         | Vagrant matrix + hermetic fixture feed server        |
+| `test/run.sh`       | Choose the test backend by host, test layer and provider |
+| `test/e2e/`         | Shared distro matrix, package tests, Vagrant runner and fixture feed server |
+| `test/orbstack/`    | Apple Silicon Linux integration and emulated amd64 package tests |
 | `legacy/`           | frozen v1 bash script (unmaintained)                 |

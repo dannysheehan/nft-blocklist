@@ -90,9 +90,13 @@ nodes ship disabled. Aggressive feeds require an explicit
 
 ## Development
 
-Go 1.26.12+, table-driven unit tests, golden-file ruleset tests, real-kernel
-integration tests in unprivileged network namespaces (`make integration` —
-no sudo needed), and the [Vagrant VM matrix](CONTRIBUTING.md#vm-tests) (`make e2e`).
+Use `make test` for Go unit tests and `make integration` for nftables checks.
+On Apple Silicon without Go, `make test` uses a temporary OrbStack guest.
+Run `make test-plan` to preview the selection. Preview package and restart tests with
+`make e2e-plan BOX=weekly`, then run `make e2e BOX=weekly`.
+See [Testing on Ubuntu and macOS](CONTRIBUTING.md#testing-on-ubuntu-and-macos)
+for host prerequisites, provider selection and distro coverage.
+
 Architecture and design rationale: [docs/architecture.md](docs/architecture.md).
 Contributing and task-brief conventions: [CONTRIBUTING.md](CONTRIBUTING.md).
 

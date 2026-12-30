@@ -1,44 +1,63 @@
 #!/usr/bin/env bash
 # Real-kernel integration tests for nft-blocklist.
 #
-# Why namespaces: `nft` needs CAP_NET_ADMIN, but these tests must run on
-# developer laptops and CI without sudo and without touching the host
-# firewall. By default `unshare -r -n` provides root + a private network
-# namespace, so every nft command here operates on a throwaway kernel table and
-# the feed server binds only to the namespace's loopback. CI can set
-# NFTBL_NETNS_MODE=sudo when user namespaces are blocked: `sudo unshare -n`
-# still keeps nftables isolated from the host network namespace.
+# nft needs CAP_NET_ADMIN. Always enter a private network namespace before
+# touching nftables. Never retry a failed test suite with more privileges.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 BIN="$REPO/bin/nft-blocklist"
 FEEDSRV="$REPO/bin/feedserver"
 
-# --- self-contain inside a user+net namespace -------------------------------
-if [ -z "${NFTBL_IN_NS:-}" ]; then
-  [ -x "$BIN" ] || { echo "build first: make build" >&2; exit 1; }
-  go build -o "$FEEDSRV" "$REPO/test/e2e/feedserver" 2>/dev/null \
-    || [ -x "$FEEDSRV" ] || { echo "cannot build feedserver (need go or prebuilt bin/feedserver)" >&2; exit 1; }
-  case "${NFTBL_NETNS_MODE:-user}" in
-    user)
-      exec unshare -r -n env NFTBL_IN_NS=1 "$0" "$@"
-      ;;
-    sudo)
-      command -v sudo >/dev/null 2>&1 || { echo "sudo netns mode requested, but sudo is unavailable" >&2; exit 1; }
-      exec sudo -n unshare -n env NFTBL_IN_NS=1 "$0" "$@"
-      ;;
-    *)
-      echo "unknown NFTBL_NETNS_MODE=${NFTBL_NETNS_MODE}; use user or sudo" >&2
-      exit 1
-      ;;
+if [[ -z ${NFTBL_IN_NS:-} || ${1:-} == --plan ]]; then
+  requested=${NFTBL_NETNS_MODE:-auto}
+  mode=$requested
+  command -v unshare >/dev/null || { echo "Missing unshare (util-linux)" >&2; exit 1; }
+  case $requested in
+    auto|user)
+      # Probe the actual uid_map operation. A sysctl alone cannot account for
+      # the calling process's AppArmor profile or other namespace policies.
+      if reason=$(LC_ALL=C unshare -r -n true 2>&1); then
+        mode=user
+      else
+        echo "Unprivileged namespace probe failed: $reason" >&2
+        [[ $requested == auto ]] || exit 1
+        case $reason in
+          *"Operation not permitted"*|*"Permission denied"*) mode=sudo ;;
+          *) exit 1 ;;
+        esac
+      fi ;;
+    sudo) ;;
+    *) echo "Invalid NFTBL_NETNS_MODE=$requested (use auto, user or sudo)" >&2; exit 2 ;;
   esac
+  echo "Network namespace: $mode (requested: $requested)"
+  if [[ $mode == sudo ]]; then
+    command -v sudo >/dev/null || { echo "Missing sudo" >&2; exit 1; }
+  fi
+  [[ ${1:-} == --plan ]] && exit 0
+
+  [[ -x $BIN ]] || { echo "build first: make build" >&2; exit 1; }
+  go build -o "$FEEDSRV" "$REPO/test/e2e/feedserver" 2>/dev/null \
+    || [[ -x $FEEDSRV ]] || { echo "cannot build feedserver (need go or prebuilt bin/feedserver)" >&2; exit 1; }
+  if [[ $mode == user ]]; then
+    exec unshare -r -n env NFTBL_IN_NS=1 "$0" "$@"
+  fi
+  if [[ $requested == auto ]]; then
+    if [[ ! -t 0 ]]; then
+      echo "Automatic sudo requires a terminal. For trusted CI, set NFTBL_NETNS_MODE=sudo with noninteractive sudo access." >&2
+      exit 1
+    fi
+    echo "Using sudo to run the integration suite as root in a private network namespace." >&2
+    exec sudo unshare -n env NFTBL_IN_NS=1 "$0" "$@"
+  fi
+  exec sudo -n unshare -n env NFTBL_IN_NS=1 "$0" "$@"
 fi
 
 ip link set lo up
 
 WORK="$(mktemp -d)"
 FIXDIR="$WORK/feeds"
-cp -r "$REPO/test/fixtures/feeds" "$FIXDIR"
+cp -R "$REPO/test/fixtures/feeds" "$FIXDIR"
 cleanup() {
   if [[ -n ${server_pid:-} ]]; then
     kill "$server_pid" 2>/dev/null || true
