@@ -7,10 +7,12 @@ script lives frozen in `legacy/` and does not accept changes.
 ## Toolchain
 
 - Go 1.26.12+ (`go.mod` is authoritative)
-- `nft` (nftables) for integration tests
+- `nft` (nftables), `ip` and `unshare` for local Linux integration tests
 - `golangci-lint` for linting, `nfpm` for packaging, Vagrant + libvirt (or
   VirtualBox) for the e2e matrix. On Linux with KVM, set
   `VAGRANT_DEFAULT_PROVIDER=libvirt`.
+- On Apple Silicon, [OrbStack](#orbstack-on-apple-silicon) can build and run
+  the integration and E2E suites without Go or nfpm on the Mac.
 
 ## Commands
 
@@ -21,8 +23,87 @@ script lives frozen in `legacy/` and does not accept changes.
 | `make vulncheck`   | scan source and built CLI against the Go vulnerability database (requires network) |
 | `make golden`      | regenerate nftgen golden files after changes              |
 | `make lint`        | go vet + golangci-lint                                    |
-| `make integration` | real-kernel tests in network namespaces (sudo)            |
-| `make e2e BOX=…`   | Vagrant guests listed under VM tests below |
+| `make integration-plan` | preview the host or guest used for nftables tests |
+| `make integration` | exercise nftables inside a Linux network namespace |
+| `make e2e-plan BOX=…` | list available and missing guest images without building packages |
+| `make e2e BOX=…` | install packages and verify firewall restore after restart |
+| `make test-runner` | exercise the Linux and macOS runners offline with simulated hosts |
+
+## Testing on Ubuntu and macOS
+
+Choose the test layer first. The same Make targets work on both desktops.
+Run `make help` for a summary. A preview does not build packages or start guests.
+
+```zsh
+make test                          # local Go unit tests
+make integration-plan
+make integration
+make e2e-plan BOX=debian13
+make e2e BOX=debian13
+make e2e-plan BOX=weekly
+make e2e BOX=weekly
+```
+
+| Test | Linux | Apple Silicon macOS |
+| --- | --- | --- |
+| Unit | Local Go | Local Go |
+| Integration | Local Linux kernel, private network namespace | Ubuntu 26.04 ARM64 on OrbStack, private network namespace |
+| E2E | Vagrant with libvirt or VirtualBox | OrbStack with amd64 emulation |
+
+On Linux, local integration uses `unshare -r -n` by default. If unprivileged
+user namespaces are blocked, `NFTBL_NETNS_MODE=sudo` uses noninteractive sudo
+for `unshare -n`. Local integration always tests the host distro, so omit `BOX`.
+For E2E, Linux selects VirtualBox when `VBoxManage` is available and libvirt
+otherwise. Intel macOS defaults to VirtualBox for E2E.
+
+Use `PROVIDER=libvirt`, `PROVIDER=virtualbox` or `PROVIDER=orbstack` to override
+E2E selection. `PROVIDER` takes precedence over `VAGRANT_DEFAULT_PROVIDER`.
+Packages currently target Linux amd64. `ARCH` can assert the required architecture
+and fails early on an unsupported combination. See [VM tests](#vm-tests) for
+the shared suite names and distro list.
+
+### OrbStack on Apple Silicon
+
+Start OrbStack and install Vagrant with the `vagrant-orbstack` plugin.
+Only the OrbStack integration runner takes additional ARM64 distro selections.
+
+```zsh
+make integration BOX=ubuntu2604
+make integration BOX=debian13
+make integration BOX=raspios13
+make integration BOX=all
+```
+
+The older `arm64-plan` and `arm64-test` aliases select all three integration
+guests by default. `amd64-plan` and `amd64-test` select OrbStack E2E.
+
+The preflight checks the workstation's Vagrant plugin and OrbStack status.
+The runner uses `orbctl` directly for explicit architecture, filesystem and
+network isolation. It creates a fresh machine per target, streams the
+tracked source files with local edits, and deletes that machine on exit.
+Add new source files to Git before testing. OrbStack builds need no host Go toolchain.
+Guest setup downloads APT packages, Go and module dependencies.
+
+Ubuntu 26.04 and Debian 13 run the Go suite and the nftables integration
+suite. For Raspberry Pi OS, a Debian 13 guest builds and tests the static
+ARM64 binaries, then runs the integration suite in a chroot extracted from
+the [Raspberry Pi OS Lite 64-bit image](https://www.raspberrypi.com/software/operating-systems/).
+The Trixie image is about 530 MB compressed. Allow several GB of temporary
+disk space. Update the dated URL and published SHA-256 together in
+`test/orbstack/arm64.sh` when refreshing the image.
+
+The ARM64 integration tests use a private network namespace. For amd64,
+the runner builds the Debian and RPM packages once in a native Debian 13
+guest. Each [emulated Intel machine](https://docs.orbstack.dev/machines/#intel-x86-emulation)
+runs the existing package installation and nftables tests, restarts, then
+checks systemd boot restore and timer persistence. This changes the test
+machine's firewall. The runner always targets its own isolated guests.
+
+The amd64 targets follow the `all`, `weekly`, `release` and `monthly` suites
+below. Unavailable releases are listed and skipped in suites. An explicit
+unavailable target or an empty selection fails before creating a machine.
+OrbStack shares a Linux kernel across machines. Use real Pi hardware for Pi
+kernel checks and the full VM matrix for distro kernels and cold boots.
 
 ## Release dry run
 
@@ -39,10 +120,12 @@ and create no tag or GitHub release. Only a `v*` tag push can publish.
 
 ## VM tests
 
-Run `test/e2e/run.sh --list release` to list release targets without starting VMs.
+Run `make e2e-plan BOX=release` to list release targets without starting VMs.
 Use `make e2e BOX=debian13` for one disposable guest or `make e2e` for
-all targets on the selected provider. Set `KEEP=1` to inspect a guest
-afterwards. Run `make e2e-destroy` with the same provider to remove it.
+all targets on the selected provider. For libvirt and VirtualBox, set
+`KEEP=1` to inspect a guest afterwards. Run `make e2e-destroy BOX=debian13`
+with the same provider to remove that guest. Omitting `BOX` selects all.
+OrbStack always removes the temporary guests it creates.
 
 | Distribution | Release targets |
 | --- | --- |

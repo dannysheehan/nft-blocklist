@@ -26,6 +26,8 @@ jobs:
       - name: shellcheck
         run: |
           sudo apt-get update -q && sudo apt-get install -y shellcheck
+          shellcheck test/*.sh test/e2e/matrix.sh test/orbstack/*.sh
+          make test-runner
           shellcheck test/integration/*.sh test/e2e/*.sh || true
           # legacy script is frozen; lint informationally only
           shellcheck legacy/blacklists.sh || true
