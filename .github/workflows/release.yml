@@ -9,6 +9,10 @@ on:
 
 permissions: {}
 
+env:
+  GOTOOLCHAIN: local
+  GOWORK: "off"
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,6 +30,12 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: false
+      - name: Check module integrity before packaging
+        run: |
+          go mod tidy -diff
+          go mod verify
+          git diff --exit-code -- go.mod go.sum
       - run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.47.0
       - name: Give manual builds a distinct test version
         if: github.event_name == 'workflow_dispatch'
@@ -37,7 +47,8 @@ jobs:
           bash packaging/check-packages.sh
           bash test/package-hooks.sh
           test -s CHANGELOG.md
-          sha256sum dist/*.deb dist/*.rpm CHANGELOG.md > SHA256SUMS
+          (cd dist && sha256sum ./*.deb ./*.rpm > SHA256SUMS)
+          sha256sum dist/*.deb dist/*.rpm dist/SHA256SUMS CHANGELOG.md > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-files
@@ -59,7 +70,10 @@ jobs:
           name: release-files
       - &verify
         name: Verify downloaded packages and changelog
-        run: sha256sum --check --strict SHA256SUMS
+        run: |
+          sha256sum --check --strict SHA256SUMS
+          cd dist
+          sha256sum ./*.deb ./*.rpm | diff -u SHA256SUMS -
 
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -70,9 +84,12 @@ jobs:
     steps:
       - *download
       - *verify
-      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+      - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
-          files: dist/*
+          files: |
+            dist/*.deb
+            dist/*.rpm
+            dist/SHA256SUMS
           fail_on_unmatched_files: true
           body_path: CHANGELOG.md
           generate_release_notes: false

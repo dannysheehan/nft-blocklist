@@ -9,7 +9,7 @@ export BOX PROVIDER ARCH
 all: lint test build
 
 build:
-	CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o bin/$(BINARY) ./cmd/$(BINARY)
+	CGO_ENABLED=0 $(GO) build -mod=readonly -trimpath -ldflags '$(LDFLAGS)' -o bin/$(BINARY) ./cmd/$(BINARY)
 
 GOVULNCHECK := $(GO) run golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
@@ -50,7 +50,7 @@ test test-plan integration integration-plan e2e e2e-plan e2e-destroy:
 
 # Also used by CI. Only the local Linux backend needs host Go binaries.
 integration-local: build
-	$(GO) build -o bin/feedserver ./test/e2e/feedserver
+	$(GO) build -mod=readonly -o bin/feedserver ./test/e2e/feedserver
 	env -u NFTBL_IN_NS test/integration/run.sh
 
 test-runner:

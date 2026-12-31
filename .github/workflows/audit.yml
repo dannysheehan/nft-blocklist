@@ -1,0 +1,15 @@
+name: Supply chain audit
+on:
+  schedule:
+    - cron: "19 20 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    uses: dannysheehan/security-standards/.github/workflows/audit.yml@a9478bd500e423cc39338e2704eaad27adf8b951
+    with:
+      required-checks: '["lint", "test", "integration", "package"]'
+      require-pr: true
