@@ -141,3 +141,22 @@ restore and `rollback`.
 | `test/e2e/`         | Shared distro matrix, package tests, Vagrant runner and fixture feed server |
 | `test/orbstack/`    | Apple Silicon Linux integration and emulated amd64 package tests |
 | `legacy/`           | frozen v1 bash script (unmaintained)                 |
+
+## Talos package tests
+
+The [Talos runner](../CONTRIBUTING.md#talos-hypervisor) shares the amd64
+matrix and guest scripts with the other providers. A fresh state directory
+binds each test ID to a single disposable guest. Talos owns the storage.
+
+```mermaid
+flowchart TD
+    selectBox["Validate one box and claim a fresh ID"] --> plan["Preview with vagrant talos-plan"]
+    plan --> up["Start VM and verify SSH and cloud-init"]
+    up --> install["Upload packages and fixtures, then run phase 1"]
+    install --> restart["Reload and verify a changed boot ID"]
+    restart --> restore["Phase 2 checks restored sets and timers"]
+    restore --> keep{"KEEP=1?"}
+    keep -->|Yes| inspect["Preserve guest and state for inspection"]
+    keep -->|No| cleanup["Verify ownership, halt and remove VM definition"]
+    cleanup --> retained["Retain disk for separate review"]
+```

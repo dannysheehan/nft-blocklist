@@ -64,6 +64,12 @@ case $action in
       [[ $action == e2e-plan ]] && exit 0
       export VAGRANT_DEFAULT_PROVIDER=$provider
       command -v vagrant >/dev/null || { echo 'Missing vagrant' >&2; exit 1; }
+      if [[ $provider == talos ]]; then
+        [[ $boxes == "$box" ]] || { echo "Select one explicit Talos BOX per run" >&2; exit 2; }
+        if [[ $action == e2e-destroy ]]; then
+          exec bash test/e2e/run.sh --destroy "$box"
+        fi
+      fi
       if [[ $action == e2e-destroy ]]; then
         cd test/e2e
         for name in $boxes; do vagrant destroy -f "$name"; done

@@ -50,7 +50,7 @@ make e2e BOX=weekly
 | --- | --- | --- |
 | Unit | Local Go | Local Go if installed, otherwise Ubuntu ARM64 on OrbStack |
 | Integration | Local Linux kernel, private network namespace | Ubuntu 26.04 ARM64 on OrbStack, private network namespace |
-| E2E | Vagrant with libvirt or VirtualBox | OrbStack with amd64 emulation |
+| E2E | Vagrant with libvirt, VirtualBox or [Talos](#talos-hypervisor) | OrbStack with amd64 emulation |
 
 On Apple Silicon without Go, `make test` creates an isolated Ubuntu 26.04
 guest, downloads Go and dependencies, runs `go test ./...` and deletes the
@@ -74,7 +74,7 @@ The runner never retries a failed test with elevated privileges.
 For E2E, Linux selects VirtualBox when `VBoxManage` is available and libvirt
 otherwise. Intel macOS defaults to VirtualBox for E2E.
 
-Use `PROVIDER=libvirt`, `PROVIDER=virtualbox` or `PROVIDER=orbstack` to override
+Use `PROVIDER=libvirt`, `PROVIDER=virtualbox`, `PROVIDER=talos` or `PROVIDER=orbstack` to override
 E2E selection. `PROVIDER` takes precedence over `VAGRANT_DEFAULT_PROVIDER`.
 Packages currently target Linux amd64. `ARCH` can assert the required architecture
 and fails early on an unsupported combination. See [VM tests](#vm-tests) for
@@ -151,7 +151,8 @@ Run `make e2e-plan BOX=release` to list release targets without starting VMs.
 Use `make e2e BOX=debian13` for one disposable guest or `make e2e` for
 all targets on the selected provider. For libvirt and VirtualBox, set
 `KEEP=1` to inspect a guest afterwards. Run `make e2e-destroy BOX=debian13`
-with the same provider to remove that guest. Omitting `BOX` selects all.
+with the same provider to remove that guest. Omitting `BOX` selects all for these two providers.
+Talos requires one explicit box for creation and cleanup.
 OrbStack always removes the temporary guests it creates.
 
 | Distribution | Release targets |
@@ -173,9 +174,9 @@ preview (`debian14`). These commands do not schedule runs. The default
 
 The full matrix uses x86-64 Linux, KVM and Vagrant with the libvirt plugin.
 Use `VAGRANT_DEFAULT_PROVIDER=libvirt` if VirtualBox is also installed.
-VirtualBox omits the libvirt-only `leap161` and `debian14` images.
+VirtualBox omits the `leap161` and `debian14` images.
 
-Forky is a preview. Its first run downloads Debian's daily generic image,
+Forky is a preview. Its first libvirt run downloads Debian's daily generic image,
 checks SHA512 and caches a local Vagrant box. This needs curl, sha512sum,
 qemu-img, Python 3, ssh-keygen and genisoimage. To refresh the image after
 destroying the VM, run `vagrant box remove nft-blocklist/debian-14-preview`.
@@ -185,6 +186,60 @@ Each guest checks its OS version, installs a local package, applies fixture
 feeds repeatedly and checks live sets after each update. The guest reboots
 with the feed server offline to check restoration and timer scheduling.
 The suite uses network access for images and distro dependencies only.
+
+### Talos Hypervisor
+
+From a Linux controller, list all 16 targets with `make e2e-plan PROVIDER=talos`.
+This lists supported OS labels without querying the host. Each live run
+uses **one explicit box** and its own pinned amd64 cloud image. Suite names
+such as `weekly` are for listing only on this backend.
+
+Install [vagrant-talos](https://github.com/dannysheehan/vagrant-talos#build-and-try-it)
+from the local gem with upload and reload support (0.1.0.pre.2). Keep its
+isolated `VAGRANT_HOME` exported. Use Vagrant 2.4.9, OpenSSH with SFTP,
+talosctl 1.15 and Ruby. The guest needs UEFI, cloud-init, sudo, serial
+console output, DHCP and access to its distro repositories.
+
+Choose a disposable guest on a host where you control configuration writes.
+The guest grants passwordless sudo to the temporary SSH user and exercises
+real firewall rules. Review the Talos context, local pool mount and available
+resources. Supply an existing library image and its independently verified
+SHA-256 digest. Size the disk for the image's virtual capacity. Replace the
+sample values before running these commands in a dedicated Zsh session.
+
+```zsh
+export TALOSCTL=/opt/talos/bin/talosctl TALOSCONFIG=/secure/talosconfig
+export TALOS_NODE=192.0.2.10 TALOS_HOSTNAME=worker-1
+export TALOS_LINK=eth0 TALOS_SSH_CIDR=192.0.2.0/24
+export TALOS_POOL=guests TALOS_MOUNT=/var/mnt/guests
+export TALOS_LIBRARY=images TALOS_IMAGE=ubuntu-24.04.img
+export IMAGE_DIGEST="sha256:REPLACE_WITH_64_HEX_DIGITS"
+export TALOS_CPU_BUDGET=4 TALOS_MEMORY_BUDGET_GIB=6
+export TALOS_DISK_BUDGET_GIB=40 TALOS_DISK_GIB=8
+export TALOS_MEMORY_MIB=1024 TALOS_TEST_ID="trial-$(openssl rand -hex 6)"
+export GUEST_KEY="$HOME/.ssh/disposable_ed25519"
+make e2e PROVIDER=talos BOX=ubuntu2404
+```
+
+Keep the corresponding public key at `$GUEST_KEY.pub`. Use a fresh test ID
+of 1–32 lowercase letters, digits or hyphens. The VM gets one vCPU and
+defaults to 1024 MiB RAM. Budget for all configured guests and leave
+headroom for package installation. Amazon Linux 2023 can exhaust memory
+during DNF metadata processing at 768 MiB. For Forky the guest config
+enables DHCP on the virtio NIC if no global IPv4 address exists.
+
+The runner previews creation, waits for verified SSH and cloud-init, and
+checks for a new Linux boot ID before testing restored rules. On Fedora,
+only the known hostname warning is accepted after verifying the hostname.
+Set `KEEP=1` to inspect the VM. For later cleanup use
+`make e2e-destroy PROVIDER=talos BOX=ubuntu2404` with the same box, test ID,
+settings and key. Preserve `test/e2e/.vagrant/talos-e2e-$TALOS_TEST_ID`
+until cleanup succeeds. If interrupted, inspect guest ownership before retrying.
+
+Cleanup halts the named guest and removes its definition. **The disk remains
+on the host.** Verify that it is detached and belongs to the disposable
+guest before reclaiming it separately. Never reuse an ID to run tests on
+an existing VM.
 
 ## Code standards
 
