@@ -132,6 +132,21 @@ the failed name. For a cleanup failure, inspect the named machine with
 OrbStack shares a Linux kernel across machines. Use real Pi hardware for Pi
 kernel checks and the full VM matrix for distro kernels and cold boots.
 
+## Supply chain audit
+
+The weekly **Supply chain audit** workflow calls the pinned read-only workflow
+in `dannysheehan/security-standards`. Run it manually on the default branch
+after changing branch rules. It checks required jobs and retains the SPDX
+dependency graph, SHA-256 and observed commit for 30 days. After downloading
+and extracting the artifact, run `sha256sum -c SHA256SUMS` and compare
+`observed_default_commit` in `provenance.json` with the workflow revision.
+GitHub may index dependencies asynchronously. The snapshot is unsigned and
+describes the repository graph, not the contents of a release binary.
+
+Required CI checks scan history with Gitleaks, review PR dependencies,
+verify module checksums and reject module drift. Use `GOTOOLCHAIN=local`
+and `GOWORK=off` to reproduce CI with the Go version from `go.mod`.
+
 ## Release dry run
 
 From **Actions → Release → Run workflow**, select `master`. Alternatively,
@@ -141,9 +156,13 @@ run `gh workflow run release.yml --ref master` and open the resulting
 The build scans the source and executable, checks the Debian and RPM
 packages and their upgrade hooks, then uploads the packages, changelog
 and checksums as `release-files`. A fresh runner downloads the artifact
-and verifies all three files. Expect **build** and **dry-run** to pass
+and verifies the packages, changelog and checksum manifest. Expect **build** and **dry-run** to pass
 and **publish** to be skipped. Manual builds use `0.0.0.dryrun.<run ID>`
 and create no tag or GitHub release. Only a `v*` tag push can publish.
+
+For a tagged release, download both packages and the accompanying
+`SHA256SUMS` into the same directory and run `sha256sum -c SHA256SUMS`.
+This checks transfer integrity. The manifest is unsigned.
 
 ## VM tests
 
