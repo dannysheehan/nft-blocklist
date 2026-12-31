@@ -1,7 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended",
-    "helpers:pinGitHubActionDigests"
+    "github>dannysheehan/security-standards:renovate#43a6a38a07931fe1a23a82833cfd1f79a6aded5b"
   ]
 }
