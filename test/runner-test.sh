@@ -23,8 +23,35 @@ case "${0##*/}:$1" in
   sudo:*) echo "sudo $*" >> "$LOG" ;;
   vagrant:--version) exit "${VAGRANT_RC:-0}" ;;
   vagrant:plugin) echo "${PLUGIN:-vagrant-orbstack (0.1.0)}" ;;
-  vagrant:up|vagrant:upload|vagrant:ssh|vagrant:reload|vagrant:destroy)
-    echo "$VAGRANT_DEFAULT_PROVIDER $1" >> "$LOG" ;;
+  vagrant:talos-plan|vagrant:halt|vagrant:up|vagrant:upload|vagrant:ssh|vagrant:reload|vagrant:destroy)
+    echo "$VAGRANT_DEFAULT_PROVIDER $1" >> "$LOG"
+    if [[ $VAGRANT_DEFAULT_PROVIDER == talos ]]; then
+      [[ $VAGRANT_DOTFILE_PATH == "$PWD/.vagrant/talos-e2e-$TALOS_TEST_ID" ]]
+      state=$VAGRANT_DOTFILE_PATH/machines/$TALOS_TEST_BOX/talos
+      case $1 in
+        talos-plan) [[ $2 == "$TALOS_TEST_BOX" ]]; exit "${PLAN_RC:-0}" ;;
+        up) mkdir -p "$state"; echo owned > "$state/id" ;;
+        reload) touch "$state/reloaded" ;;
+        ssh)
+          case $4 in
+            hostname) echo "nft-e2e-$TALOS_TEST_ID" ;;
+            *"cloud-init status --format json"*)
+              name=nft-e2e-$TALOS_TEST_ID
+              printf '{"status":"done","errors":[],"recoverable_errors":{"WARNING":["Failed to set the hostname to %s (%s)%s"]}}\n' \
+                "$name" "$name" "${OTHER_WARNING:-}" ;;
+            *cloud-init*) exit "${CLOUD_RC:-0}" ;;
+            *boot_id*)
+              if [[ -f $state/reloaded && -z ${SAME_BOOT:-} ]]; then
+                echo 11111111-2222-3333-4444-555555555555
+              else
+                echo 00000000-1111-2222-3333-444444444444
+              fi ;;
+            *phase2*) echo "talos restore" >> "$LOG" ;;
+          esac ;;
+        halt) [[ -s $state/id ]]; exit "${HALT_RC:-0}" ;;
+        destroy) [[ $3 == "$TALOS_TEST_BOX" ]]; rm "$state/id" ;;
+      esac
+    fi ;;
   go:test) [[ $2 == ./... ]]; exit "${GO_RC:-0}" ;;
   go:build)
     [[ $GOOS == linux && $GOARCH == amd64 ]]
@@ -196,6 +223,64 @@ libvirt reload
 libvirt ssh
 libvirt destroy
 EXPECTED
+# Talos uses a separate state directory per disposable guest. No real VM calls.
+talos=(make -C "$tmp/project" PROVIDER=talos GO=go VERSION=0.0.0.test)
+bash test/e2e/matrix.sh talos all > "$tmp/targets"
+diff -u <(bash test/e2e/matrix.sh libvirt all) "$tmp/targets"
+[[ $(wc -l < "$tmp/targets") == 16 ]]
+while read -r target; do
+  "${talos[@]}" e2e-plan BOX="$target" > "$tmp/plan"
+  grep -qx "$target" "$tmp/plan"
+done < "$tmp/targets"
+: > "$LOG"
+reject "${talos[@]}" e2e BOX=weekly
+reject "${talos[@]}" e2e-destroy BOX=all
+reject "${talos[@]}" e2e BOX=ubuntu2404 TALOS_TEST_ID=../bad
+reject "${talos[@]}" e2e-destroy BOX=ubuntu2404 TALOS_TEST_ID=missing
+[[ ! -s $LOG ]]
+"${talos[@]}" e2e BOX=debian14 TALOS_TEST_ID=first >/dev/null
+diff -u - "$LOG" <<'EXPECTED'
+talos talos-plan
+talos up
+talos ssh
+talos ssh
+talos ssh
+talos upload
+talos ssh
+talos reload
+talos ssh
+talos ssh
+talos ssh
+talos ssh
+talos restore
+talos halt
+talos destroy
+EXPECTED
+: > "$LOG"
+reject "${talos[@]}" e2e BOX=debian14 TALOS_TEST_ID=first
+[[ ! -s $LOG ]]
+reject env PLAN_RC=1 "${talos[@]}" e2e BOX=ubuntu2404 TALOS_TEST_ID=failed
+[[ $(cat "$LOG") == "talos talos-plan" ]]
+: > "$LOG"
+reject env SAME_BOOT=1 "${talos[@]}" e2e BOX=ubuntu2404 TALOS_TEST_ID=second KEEP=1
+if grep -Eq 'restore|destroy|halt' "$LOG"; then exit 1; fi
+: > "$LOG"
+reject env HALT_RC=1 "${talos[@]}" e2e-destroy BOX=ubuntu2404 TALOS_TEST_ID=second
+[[ $(cat "$LOG") == "talos halt" ]]
+"${talos[@]}" e2e-destroy BOX=ubuntu2404 TALOS_TEST_ID=second >/dev/null
+tail -1 "$LOG" | grep -qx 'talos destroy'
+: > "$LOG"
+reject env CLOUD_RC=2 "${talos[@]}" e2e BOX=ubuntu2404 TALOS_TEST_ID=cloud
+if grep -q upload "$LOG"; then exit 1; fi
+if command -v ruby >/dev/null; then
+  CLOUD_RC=2 "${talos[@]}" e2e BOX=fedora44 TALOS_TEST_ID=fedora >/dev/null
+  grep -qx 'talos restore' "$LOG"
+  : > "$LOG"
+  reject env CLOUD_RC=2 OTHER_WARNING=unexpected "${talos[@]}" e2e BOX=fedora44 TALOS_TEST_ID=warning
+  if grep -q upload "$LOG"; then exit 1; fi
+fi
+echo 'Talos runner checks passed'
+
 # No sudo on probe success or after a test failure. Only explicit sudo mode
 # may invoke sudo without a terminal, using the existing CI contract.
 mkdir -p "$tmp/project/test/integration"

@@ -96,6 +96,8 @@ Run `make test-plan` to preview the selection. Preview package and restart tests
 `make e2e-plan BOX=weekly`, then run `make e2e BOX=weekly`.
 See [Testing on Ubuntu and macOS](CONTRIBUTING.md#testing-on-ubuntu-and-macos)
 for host prerequisites, provider selection and distro coverage.
+For a native Talos Hypervisor guest, follow the
+[Talos setup guide](CONTRIBUTING.md#talos-hypervisor) and choose one image per run.
 
 Architecture and design rationale: [docs/architecture.md](docs/architecture.md).
 Contributing and task-brief conventions: [CONTRIBUTING.md](CONTRIBUTING.md).

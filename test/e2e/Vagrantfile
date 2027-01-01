@@ -43,6 +43,17 @@ end
 
 Vagrant.configure("2") do |config|
   config.vm.synced_folder ".", "/vagrant", disabled: true
+  if provider == "talos"
+    require_relative "talos"
+    target = ENV.fetch("TALOS_TEST_BOX")
+    unless boxes.key?(target) || %w[leap161 debian14].include?(target)
+      raise "Unknown Talos test guest"
+    end
+    config.vm.define target, autostart: false do |guest|
+      TalosGuest.configure(guest)
+    end
+    next
+  end
   boxes.each do |name, box|
     config.vm.define name, autostart: false do |m|
       m.vm.box = box
